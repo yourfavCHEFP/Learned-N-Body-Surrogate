@@ -54,7 +54,7 @@ data the models never trained on. Full detail, limitations and reproduction step
 [PHASE1_RESULTS.md](PHASE1_RESULTS.md); regenerate everything with:
 
 ```bash
-python phase1_report.py --epochs 200 --compare-splits
+make reproduce
 ```
 
 ### One-step acceleration prediction (held-out tail, normalised)
@@ -163,6 +163,38 @@ Interactive app (optional):
 ```bash
 streamlit run app.py
 ```
+
+---
+
+## Reproduce the results
+
+Every number in [Results](#results) comes from one command:
+
+```bash
+make reproduce
+```
+
+It runs the report twice, compares the two JSON outputs byte for byte, and only
+then writes `results/phase1_metrics.json`. A mismatch fails the target, so a run
+that is not deterministic cannot silently overwrite the published numbers. The
+split-leak comparison in [PHASE1_RESULTS.md](PHASE1_RESULTS.md) needs the extra
+`--compare-splits` flag and is not part of this target.
+
+At the full 200 epochs this takes a few minutes on CPU. `make reproduce EPOCHS=2`
+exercises the same path in seconds when you only want to confirm the pipeline
+works; it produces smaller-epoch numbers that must not be published.
+
+---
+
+## Project status
+
+| Phase | Scope | Evidence | Status |
+|---|---|---|---|
+| 0 | Documentation, results and CI corrected against a source-level audit | [AUDIT_REPORT.md](AUDIT_REPORT.md) | merged |
+| 1 | Scientific validity: split, normaliser, labels, integrator, fair comparison | `make reproduce` | merged |
+| 2 | Reproducibility: entry points, Makefile, seeding, directory independence | `make test` | merged |
+| 3 | Code quality: dead modules removed, tests, lint and types gating | `make test`, `make lint`, `make typecheck` | in review |
+| 4 | Documentation and packaging | this page | this change |
 
 ---
 

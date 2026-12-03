@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Learned N-Body Surrogate"
+abstract: >-
+  A graph neural network surrogate for gravitational accelerations in a small
+  planetary system, with the REBOUND simulation pipeline that generates its data
+  and the rollout machinery used to evaluate it. The published evaluation is a
+  chronological split with an embargo, a train-only normaliser and held-out
+  rollout, and it reports that a small MLP baseline outperforms the GNN.
+authors:
+  - family-names: Oladosu
+    given-names: Olumide
+repository-code: "https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate"
+url: "https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-03"
+keywords:
+  - n-body simulation
+  - gravitational dynamics
+  - graph neural networks
+  - machine learning
+  - scientific computing
