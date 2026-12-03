@@ -67,7 +67,34 @@ different normaliser, the magnitudes above change, though the conclusion that MS
 is exactly zero does not. This is itself an instance of the Q3 problem: the artifact
 needed to check it was never committed.
 
+## Q8 — did the TRAPPIST-1 / Kepler-11 validation ever run?
+
+Commands: `python scripts/setup_real_systems.py`, `python scripts/validate_real_systems.py`
+
+It ran, in the sense that trajectories exist — but the pipeline it ran through could not
+have validated anything, and the check it produced could not fail.
+
+| Defect | Consequence |
+| --- | --- |
+| `setup_real_systems.py` saved no `G` | every consumer assumed one; `load_trajectory` warns and substitutes REBOUND's yr/AU/Msun value |
+| `validate_real_systems.py` hardcoded `G = 4*pi**2` | a trajectory generated in other units would have been scored against the wrong constant |
+| the validator printed "ready for GNN training!" unconditionally | the check had no threshold and no failure path |
+| orbital phases drawn from the unseeded global RNG | re-running produced a different trajectory with nothing recording which one was analysed |
+| both `kepler_11_trajectory.npz` and `kepler-11_trajectory.npz` exist | the same system counted twice under two spellings |
+
+So the honest answer is that the real-system path produced files that nothing could
+verify. It has now been regenerated for TRAPPIST-1 and Kepler-11 with a fixed seed and a
+recorded `G`, and both pass a threshold check that can actually fail:
+
+| trajectory | bodies | drift | G | verdict |
+| --- | --- | --- | --- | --- |
+| trappist_1 | 8 | 0.0935% | recorded | PASS |
+| kepler_11 | 7 | 0.0032% | recorded | PASS |
+
+The remaining stored trajectories (`hd_10180`, `hr_8799`, and the duplicate
+`kepler-11`) still carry no `G` and are reported as `UNVERIFIED` rather than assumed
+correct — regenerating them is a matter of running the same command.
+
 ## Still open
 
 - **Q1** — where the 17.4% energy-drift figure came from.
-- **Q8** — whether the TRAPPIST-1 / Kepler-11 validation ever ran.
