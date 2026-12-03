@@ -106,6 +106,16 @@ all = [
 # Project URLs
 # ============================================================
 
+[project.scripts]
+# Runnable from any directory once the package is installed, because the
+# commands resolve repository paths through nbody_surrogate.paths rather than
+# the current working directory.
+nbody-sim = "nbody_surrogate.cli:main_sim"
+nbody-train = "nbody_surrogate.cli:main_train"
+nbody-evaluate = "nbody_surrogate.cli:main_evaluate"
+nbody-report = "nbody_surrogate.cli:main_report"
+
+
 [project.urls]
 Repository = "https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate.git"
 Issues = "https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate/issues"

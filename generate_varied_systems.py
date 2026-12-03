@@ -8,8 +8,14 @@ from pathlib import Path
 import numpy as np
 import rebound
 
+from nbody_surrogate.sim import SimResult, compute_total_energy
+
 SIMULATED_DIR = Path("data/simulated")
 SIMULATED_DIR.mkdir(parents=True, exist_ok=True)
+
+# Orbital phases are drawn at random; without a seed the generated systems
+# differ run to run and no downstream number is reproducible.
+SEED = 0
 
 
 def generate_4body_system():
@@ -68,37 +74,50 @@ def generate_eccentric_system():
 
 
 def run_and_save(sim, name, duration=20, timestep=0.01):
-    """Run simulation and save trajectory."""
+    """Run simulation and save trajectory.
+
+    Saves through `SimResult.save` so the file carries `G` and per-snapshot
+    energy. The previous raw `np.savez` omitted both, which made these files
+    unloadable by `load_trajectory` -- the trajectory's own gravitational
+    constant is required to compute energy, and REBOUND's ("yr","AU","Msun")
+    units give G = 4*pi**2, not 1.
+    """
     n_steps = int(duration / timestep)
     times = np.linspace(0, duration, n_steps)
     n_bodies = sim.N
 
     positions = np.zeros((n_steps, n_bodies, 3))
     velocities = np.zeros((n_steps, n_bodies, 3))
+    energy = np.zeros(n_steps)
 
     for i, t in enumerate(times):
         sim.integrate(t)
         for j, p in enumerate(sim.particles):
             positions[i, j] = [p.x, p.y, p.z]
             velocities[i, j] = [p.vx, p.vy, p.vz]
+        energy[i] = compute_total_energy(sim)
 
     masses = np.array([p.m for p in sim.particles])
     names_list = [f"{name}_body{i}" for i in range(n_bodies)]
 
-    save_path = SIMULATED_DIR / f"{name}_trajectory.npz"
-    np.savez(
-        save_path,
+    result = SimResult(
         times=times,
         positions=positions,
         velocities=velocities,
         masses=masses,
         names=names_list,
+        energy=energy,
+        G=sim.G,
     )
+
+    save_path = SIMULATED_DIR / f"{name}_trajectory.npz"
+    result.save(str(save_path))
     print(f"✅ Saved {name} to {save_path}")
     return save_path
 
 
 def main():
+    np.random.seed(SEED)  # orbital phases are drawn at random; pin them
     print("=" * 60)
     print("Generating Varied Systems for Generalization Testing")
     print("=" * 60)

@@ -29,6 +29,7 @@ import torch
 from nbody_surrogate.baseline import MLPBaseline
 from nbody_surrogate.dataset import load_trajectory, trajectory_to_graphs
 from nbody_surrogate.model import GNNSurrogate
+from nbody_surrogate.paths import checkpoints_dir, milestone_trajectory, results_dir
 from nbody_surrogate.protocol import (
     checkpoint_metadata,
     chronological_split,
@@ -44,14 +45,17 @@ from nbody_surrogate.training import (
     predict_gnn,
     predict_mlp,
     regression_metrics,
+    set_seed,
     train_gnn,
     train_mlp,
 )
 from rollout import compute_energy, rollout_trajectory
 
-DATA_PATH = Path("data/simulated/milestone_trajectory.npz")
-RESULTS_DIR = Path("results")
-CHECKPOINT_DIR = Path("checkpoints")
+# Absolute paths resolved from the package, so the report runs from any
+# directory rather than only from the repository root (nbody_surrogate.paths).
+DATA_PATH = milestone_trajectory()
+RESULTS_DIR = results_dir()
+CHECKPOINT_DIR = checkpoints_dir()
 
 GNN_CONFIG = dict(hidden_dim=64, num_mp_layers=3)
 MLP_CONFIG = dict(hidden_dim=128, n_layers=2)
@@ -150,6 +154,10 @@ def run_protocol(
 
     node_dim = graphs[0].x.shape[1]
     edge_dim = graphs[0].edge_attr.shape[1]
+    # Seed BEFORE constructing the models. torch's default RNG is seeded per
+    # process, so unseeded construction makes initial weights differ run to run
+    # even though the training loop itself is seeded.
+    set_seed(seed)
     gnn, mlp = _build_models(n_bodies, node_dim, edge_dim, device)
     x_all, y_all = mlp_arrays(graphs)
 

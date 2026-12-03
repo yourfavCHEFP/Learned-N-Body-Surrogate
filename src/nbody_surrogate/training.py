@@ -21,15 +21,22 @@ from torch import nn
 from torch_geometric.data import Batch
 
 
-def set_seed(seed: int) -> None:
-    """Seed every RNG the training loop touches.
+def set_seed(seed: int, deterministic: bool = True) -> None:
+    """Seed every RNG the training loop touches, and pin torch's algorithms.
 
-    Without this, two runs of the same script differ and no result is
-    reproducible from its recorded metadata.
+    Without this two runs of the same command differ and no result is
+    reproducible from its recorded metadata. Note this must be called *before*
+    models are constructed as well as before training: torch's default RNG is
+    seeded per process, so unseeded model init differs run to run even when the
+    training loop itself is seeded.
     """
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
+    if deterministic:
+        # warn_only: a few ops lack deterministic kernels; a warning is
+        # preferable to refusing to run on an otherwise reproducible pipeline.
+        torch.use_deterministic_algorithms(True, warn_only=True)
 
 
 @dataclass
