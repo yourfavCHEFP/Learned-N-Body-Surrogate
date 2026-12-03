@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 
 [project]
-name = "Learned-nbody-surrogate"
+name = "learned-nbody-surrogate"
 version = "0.1.0"
 description = "A Graph Neural Network surrogate for learning gravitational N-body dynamics."
 readme = "README.md"
@@ -127,6 +127,11 @@ Issues = "https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+
+[tool.setuptools.package-data]
+# Ship the PEP 561 marker so downstream type-checkers see the inline hints.
+nbody_surrogate = ["py.typed"]
 
 
 # ============================================================
