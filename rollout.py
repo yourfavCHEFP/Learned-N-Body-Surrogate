@@ -7,12 +7,16 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-from torch_geometric.data import Data
 
 from nbody_surrogate.baseline import MLPBaseline
+from nbody_surrogate.builders import (
+    state_to_graph as _build_gnn_graph,
+)
+from nbody_surrogate.builders import (
+    state_to_mlp_input as _build_mlp_input,
+)
 from nbody_surrogate.dataset import (
     Normalizer,
-    compute_gravitational_accelerations,
     load_trajectory,
     trajectory_to_graphs,
 )
@@ -40,77 +44,10 @@ DT = 0.01
 # through explicitly everywhere energy is computed.
 
 
-def _build_gnn_graph(
-    positions: np.ndarray,
-    velocities: np.ndarray,
-    masses: np.ndarray,
-    normalizer: Normalizer,
-    device: torch.device,
-    G: float,
-) -> Data:
-    """Build one normalized graph for the GNN, matching trajectory_to_graphs'
-    feature construction exactly (raw edge geometry, then normalized).
+# Single-state feature construction lives in nbody_surrogate.builders so this
+# script and the benchmark harness cannot drift apart. The aliases imported at
+# the top keep the call sites below unchanged.
 
-    Also attaches `a_prior` (the analytical Newtonian acceleration at this
-    state, normalized) so this same builder works for both GNNSurrogate and
-    ResidualGNNSurrogate -- the latter reads data.a_prior internally, the
-    former simply ignores the extra field.
-    """
-    n_bodies = len(masses)
-
-    node_features = np.concatenate(
-        [
-            normalizer.normalize_mass(masses)[:, None],
-            normalizer.normalize_pos(positions),
-            normalizer.normalize_vel(velocities),
-        ],
-        axis=1,
-    )
-
-    edge_index = []
-    edge_attr = []
-    for i in range(n_bodies):
-        for j in range(n_bodies):
-            if i != j:
-                edge_index.append([i, j])
-                rel_pos = positions[j] - positions[i]
-                distance = np.linalg.norm(rel_pos)
-                edge_attr.append(np.concatenate([rel_pos, [distance]]))
-    edge_attr = normalizer.normalize_edge_features(np.array(edge_attr))
-
-    edge_index = torch.tensor(edge_index, dtype=torch.long).t().contiguous()
-    edge_attr = torch.tensor(edge_attr, dtype=torch.float32)
-
-    a_prior = compute_gravitational_accelerations(
-        positions[None, ...], masses, G=G
-    )[0]
-    a_prior = normalizer.normalize_acc(a_prior)
-
-    return Data(
-        x=torch.tensor(node_features, dtype=torch.float32),
-        edge_index=edge_index,
-        edge_attr=edge_attr,
-        a_prior=torch.tensor(a_prior, dtype=torch.float32),
-    ).to(device)
-
-
-def _build_mlp_input(
-    positions: np.ndarray,
-    velocities: np.ndarray,
-    masses: np.ndarray,
-    normalizer: Normalizer,
-    device: torch.device,
-) -> torch.Tensor:
-    """Build one normalized flattened-state input for the MLP baseline."""
-    flat_input = np.concatenate(
-        [
-            normalizer.normalize_mass(masses)[:, None],
-            normalizer.normalize_pos(positions),
-            normalizer.normalize_vel(velocities),
-        ],
-        axis=1,
-    ).flatten()
-    return torch.tensor(flat_input, dtype=torch.float32).unsqueeze(0).to(device)
 
 
 def velocity_verlet_step(
