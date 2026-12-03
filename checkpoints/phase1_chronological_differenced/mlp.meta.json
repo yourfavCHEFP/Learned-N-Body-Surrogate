@@ -1,5 +1,5 @@
 {
-  "checkpoint_sha256": "7d8efcfe89bc68f9962fb5cfa7fb3f6b00b0b0f891de42631f2aa698c3977564",
+  "checkpoint_sha256": "8b76a485d6b4fe81d029816c189e4088cf2af4a9970573cdff5aa0a49eac0133",
   "config": {
     "dt_years": 0.01000500250125036,
     "epochs": 200,
@@ -35,7 +35,7 @@
       ]
     }
   },
-  "git_sha": "978e1d3c9f0dbc2611b42d3b3d328fbc329fac9d",
+  "git_sha": "3fdc89c7280458235f3450bafe56b11e20f1aa3b",
   "normalizer_sha256": "35ba8e7e033398874a5004032b06c0c381f447f05bfa0404ebfe54cff8c00e75",
   "seed": 0
 }
