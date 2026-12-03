@@ -44,7 +44,7 @@ class AttentionInteractionLayer(MessagePassing):
             nn.Linear(hidden_dim, node_dim),
         )
 
-        self.last_attention_weights = None
+        self.last_attention_weights: torch.Tensor | None = None
 
     def forward(
         self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor
@@ -133,4 +133,11 @@ class AttentionGNNSurrogate(nn.Module):
         Runs a forward pass and returns the attention weights from the first layer.
         """
         _ = self.forward(data)
-        return self.layers[0].last_attention_weights.squeeze(-1)
+        layer = self.layers[0]
+        assert isinstance(layer, AttentionInteractionLayer)
+        weights = layer.last_attention_weights
+        if weights is None:
+            raise RuntimeError(
+                "attention weights are only populated by a forward pass"
+            )
+        return weights.squeeze(-1)

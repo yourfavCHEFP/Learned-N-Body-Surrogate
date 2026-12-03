@@ -213,7 +213,11 @@ known-first-party = [
 
 [tool.mypy]
 
-python_version = "3.11"
+# Type-check against 3.12 even though the package supports 3.11. numpy's
+# published stubs use PEP 695 `type` statements (only valid from 3.12), so a
+# lower target makes mypy fail while parsing them. CI still runs the test
+# suite on 3.11, which is what actually guards runtime compatibility.
+python_version = "3.12"
 
 mypy_path = [
     "src"
