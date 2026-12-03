@@ -1,0 +1,73 @@
+# Provenance findings
+
+Evidence gathered to answer the open questions in [`AUDIT_REPORT.md`](../AUDIT_REPORT.md) §4.
+Both sections are reproducible with the commands shown; the numbers below are the
+output of those commands on the tree as it stands.
+
+## Q3 — do the Phase 8–12 checkpoints predate the normalisation fix?
+
+Command: `python scripts/checkpoint_manifest.py --out docs/checkpoint_manifest.md`
+
+The full inventory is in [checkpoint_manifest.md](checkpoint_manifest.md). Of the ten
+checkpoints in the repository:
+
+| Provenance | Count | Which |
+| --- | --- | --- |
+| verified | 4 | `phase1_chronological_differenced/{gnn,mlp}.pt`, `phase1_random_differenced/{gnn,mlp}.pt` |
+| stale | 1 | `baseline/best_model.pt` |
+| none | 5 | `attention_gnn`, `gnn`, `hnn`, `residual_gnn`, `rollout_gnn` |
+
+The four Phase 1 checkpoints are the only ones carrying a `*.meta.json` sidecar with a
+git revision, a normaliser sha256 and a seed. Every checkpoint from the September work
+— which includes all four advanced-phase models — has no sidecar at all, so its
+normaliser and git revision are unrecorded. That does not prove the advanced-phase
+models were trained before the normalisation fix, but it does mean no metric quoted from
+them can be *verified* against the current evaluation code; it can only be assumed.
+
+One artifact is worse than undocumented: `checkpoints/baseline/best_model.pt` is dated
+2026-09-20, yet `checkpoints/baseline/mlp.meta.json` — written 2026-12-03 — names a
+different checkpoint sha256. The sidecar therefore does not describe that file. Anything
+loading the baseline from that path is loading a September artifact under December
+provenance.
+
+## Q4 — was the residual model's near-zero correction observed or inferred?
+
+Command: `python scripts/measure_residual_correction.py`
+
+It was **inferred, and it is wrong.** Reading `residual_model.py` suggests a trained
+residual should converge to zero, because the training labels are the same analytical
+formula the prior uses. Measuring the committed checkpoint shows it does not:
+
+| Quantity | Value |
+| --- | --- |
+| samples | 1,999 |
+| relative correction, median | 3.9e-2 |
+| relative correction, p95 | 1.71e+1 |
+| prior norm, median | 8.7e-2 |
+| correction norm, median | 2.1e-2 |
+| correction / typical prior | 2.4e-1 |
+| near-zero priors | 0.00% of samples |
+| MSE, prior only | 0.0 (exact) |
+| MSE, prior + residual | 1.05e-3 |
+
+The prior reproduces the labels exactly — `MSE = 0` — which confirms the caveat in
+`residual_model.py`. But the learned correction is not near zero: typical corrections are
+about 24% of the typical prior, the 95th percentile is 17× the prior, and the tail is not
+a division artefact because no sample has a near-zero prior. Adding the correction makes
+the prediction strictly worse than using the prior alone.
+
+So the committed residual checkpoint is not "the architecture correctly learning nothing";
+it is an unconverged model that corrupts an otherwise exact prior. Any claim that the
+residual model behaves as designed is unverified.
+
+**Caveat on this measurement.** `checkpoints/residual_gnn/` holds only `best_model.pt`;
+the normaliser that `train_gnn_residual.py` fits and saves is absent, so the script falls
+back to `checkpoints/gnn/normalizer.npz`. If the residual model was trained against a
+different normaliser, the magnitudes above change, though the conclusion that MSE(prior)
+is exactly zero does not. This is itself an instance of the Q3 problem: the artifact
+needed to check it was never committed.
+
+## Still open
+
+- **Q1** — where the 17.4% energy-drift figure came from.
+- **Q8** — whether the TRAPPIST-1 / Kepler-11 validation ever ran.
