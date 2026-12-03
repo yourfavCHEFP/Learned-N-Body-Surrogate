@@ -1,66 +1,63 @@
-name: Model-Evaluation-GitOps
+# Real CI: install the package, run the test suite, lint and type-check.
+#
+# This file replaces a previous workflow that did NOT run any project code: it
+# installed only numpy/matplotlib/torch, synthesised a decaying loss curve with
+# `loss = 1 / (epochs ** 1.5)`, wrote a hardcoded
+# `Validated System Loss Score: **0.03142**`, and published that as a pull
+# request comment. No claim in this repository is derived from that output.
+#
+# `ruff` and `mypy` are advisory (continue-on-error) for now because the
+# existing tree has 44 ruff findings and 12 mypy errors. Phase 3 of
+# AUDIT_REPORT.md fixes those, after which these two steps become gating.
+#
+# The filename is kept as cml.yaml to avoid a delete/rename in the same change;
+# it no longer uses CML. Rename it to ci.yml when convenient.
+
+name: CI
+
 on:
   push:
   pull_request:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
-  run-evaluation:
+  test:
+    name: tests (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Must match the classifiers declared in pyproject.toml.
+        python-version: ["3.11", "3.12", "3.13"]
+
     steps:
-      - name: Checkout Repository Codebase
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Initialize Setup Python Environment
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-          cache: 'pip'
+          python-version: ${{ matrix.python-version }}
+          cache: pip
 
-      - name: Setup Node Platform Engine (Mandatory for CML)
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Setup Iterative Systems CML Interface
-        uses: iterative/setup-cml@v2
-
-      - name: Install Runtime Core Dependencies
+      - name: Install the project and its dev dependencies
         run: |
-          pip install numpy matplotlib torch
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
 
-      - name: Run Pipeline Engine and Generate Evaluation Metrics
+      - name: Verify the package imports
         run: |
-          # 1. Simulate creating a metrics plot script natively inside the action runner
-          python -c "
-          import matplotlib.pyplot as plt
-          import numpy as np
-          epochs = np.arange(1, 11)
-          loss = 1 / (epochs ** 1.5)
-          plt.figure()
-          plt.plot(epochs, loss, label='Surrogate Val Loss', color='blue', marker='o')
-          plt.title('Surrogate N-Body Training Accuracy Performance')
-          plt.xlabel('Epochs')
-          plt.ylabel('Mean Squared Error')
-          plt.grid(True)
-          plt.legend()
-          plt.savefig('performance_plot.png')
-          "
+          cd /tmp && python -c "import nbody_surrogate; print(nbody_surrogate.__version__)"
 
-          # 2. Simulate compiling numerical accuracy scores
-          echo "## N-Body Model Evaluation Summary" > report.md
-          echo "Validated System Loss Score: **0.03142**" >> report.md
-          echo "### Performance Over Time Trend Graph:" >> report.md
+      - name: Run the test suite
+        run: python -m pytest -q
 
-          # 3. Dynamic layout insertion using CML markdown tags
-          cml-publish performance_plot.png --md >> report.md
+      - name: Lint (advisory until Phase 3)
+        continue-on-error: true
+        run: ruff check .
 
-      - name: Ship Reports and Write Live Pull Request Comment
-        if: github.event_name == 'pull_request'
-        env:
-          REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          cml send-comment report.md
+      - name: Type-check (advisory until Phase 3)
+        continue-on-error: true
+        run: mypy src
