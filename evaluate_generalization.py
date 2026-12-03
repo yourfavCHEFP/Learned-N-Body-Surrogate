@@ -9,12 +9,12 @@ import matplotlib.pyplot as plt
 import torch
 
 from nbody_surrogate.dataset import (
+    Normalizer,
     load_trajectory,
     trajectory_to_graphs,
-    compute_gravitational_accelerations,
-    Normalizer,
 )
 from nbody_surrogate.model import GNNSurrogate
+
 
 def evaluate_on_system(model, system_name, device, normalizer):
     """Evaluate model on one test system.
@@ -109,7 +109,7 @@ def main():
         systems = ["Baseline (3-body)"] + list(results.keys())
         mses = [baseline_mse] + list(results.values())
 
-        bars = ax.bar(range(len(systems)), mses, color=["green"] + ["orange"] * len(results))
+        ax.bar(range(len(systems)), mses, color=["green"] + ["orange"] * len(results))
         ax.set_xticks(range(len(systems)))
         ax.set_xticklabels(systems, rotation=15, ha="right")
         ax.set_ylabel("MSE Loss", fontsize=12)

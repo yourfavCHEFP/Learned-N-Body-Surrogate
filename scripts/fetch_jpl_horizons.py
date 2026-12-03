@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 try:
+    from astropy import units as u
     from astropy.coordinates import get_body_barycentric_posvel, solar_system_ephemeris
     from astropy.time import Time
 
@@ -194,10 +195,6 @@ def main():
     # Try astropy first
     if ASTROPY_AVAILABLE:
         try:
-            # Need to import units
-            from astropy import units as u
-
-            globals()["u"] = u
             df = generate_ephemerides_astropy()
             if df is not None:
                 return df

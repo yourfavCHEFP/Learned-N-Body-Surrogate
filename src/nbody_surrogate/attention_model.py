@@ -5,12 +5,12 @@ Graph Attention Network (GAT) surrogate for gravitational N-body dynamics.
 Computes learnable edge attention weights representing pairwise interaction strengths.
 """
 
-from typing import Optional
 
 import torch
 import torch.nn as nn
 from torch_geometric.nn import MessagePassing
 from torch_geometric.utils import softmax
+
 
 class AttentionInteractionLayer(MessagePassing):
     """
@@ -64,8 +64,8 @@ class AttentionInteractionLayer(MessagePassing):
         x_j: torch.Tensor,
         edge_attr: torch.Tensor,
         index: torch.Tensor,
-        ptr: Optional[torch.Tensor],
-        size_i: Optional[int],
+        ptr=None,  # unannotated on purpose: torch_geometric 2.6 introspects
+        size_i=None,  # message()'s signature and cannot resolve `X | None`
     ) -> torch.Tensor:
         # Concatenate node states and edge attributes: [E, 2*node_dim + edge_dim]
         pair_feat = torch.cat([x_i, x_j, edge_attr], dim=-1)

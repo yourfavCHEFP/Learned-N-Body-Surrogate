@@ -1,0 +1,26 @@
+# Local quality gates, mirroring CI.
+#
+#   pre-commit install
+#
+# `ruff` runs from its own pinned environment. `mypy` runs in the project
+# environment so it resolves torch / torch-geometric the same way CI does.
+#
+# `ruff format` is deliberately not enabled: the tree is not yet formatter-clean
+# (32 files would change), and reformatting belongs in the docs/packaging pass
+# rather than mixed into a correctness change.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.8
+    hooks:
+      - id: ruff
+        name: ruff lint
+        args: [--fix]
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy (package)
+        entry: mypy src
+        language: system
+        pass_filenames: false
+        types: [python]

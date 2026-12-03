@@ -15,7 +15,7 @@ and the rollout machinery used to evaluate it.
 ![PyTorch](https://img.shields.io/badge/PyTorch-Deep%20Learning-orange)
 ![PyG](https://img.shields.io/badge/PyTorch%20Geometric-GNN-purple)
 ![REBOUND](https://img.shields.io/badge/REBOUND-N--Body%20Simulation-green)
-![Tests](https://img.shields.io/badge/tests-5%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-109%20passing-brightgreen)
 ![Status](https://img.shields.io/badge/status-research--in--progress-yellow)
 
 ---
@@ -106,10 +106,11 @@ README that survives re-measurement, and it is reproduced faithfully.
 
 | Check | Result |
 |---|---|
-| `pytest -q` | **5 passed** (all in `tests/test_sim.py`) |
-| `ruff check .` | **44 findings** |
-| `mypy src` | **12 errors** |
-| Coverage of `model.py`, `dataset.py`, `baseline.py`, `rollout.py` | **none** — `tests/test_model.py` is empty |
+| `pytest -q` | **109 passed** |
+| `ruff check .` | **0 findings** |
+| `mypy src` | **0 errors** |
+| Coverage of `src/nbody_surrogate` | **94%** (CI gate: 70%) |
+| `pre-commit` hooks | ruff + mypy, in `.pre-commit-config.yaml` |
 
 ---
 
@@ -125,8 +126,8 @@ source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.
 pip install -e ".[dev]"
 ```
 
-`pyproject.toml` is the single source of dependency truth. `requirements.txt` is a legacy
-subset and is not used by CI.
+`pyproject.toml` is the single source of dependency truth; there is no separate
+requirements file.
 
 ---
 
@@ -171,22 +172,27 @@ streamlit run app.py
 Learned-N-Body-Surrogate/
 ├── src/nbody_surrogate/
 │   ├── sim.py                     # REBOUND simulation (WHFast), saves G with the data
-│   ├── dataset.py                 # trajectory -> PyG graphs; analytical acceleration targets
+│   ├── dataset.py                 # trajectory -> PyG graphs; analytic or differenced labels
+│   ├── protocol.py                # chronological split, train-only normaliser, energy stats
+│   ├── training.py                # shared fit / predict / metrics loop
+│   ├── paths.py                   # directory-independent repository paths
+│   ├── cli.py                     # nbody-sim / -train / -evaluate / -report
 │   ├── baseline.py                # MLP baseline
 │   ├── model.py                   # GNN surrogate (3 message-passing layers)
 │   ├── residual_model.py          # residual GNN (a_prior + scale * GNN)
 │   ├── hamiltonian_model.py       # Hamiltonian NN, H(q,p) via autograd
 │   ├── attention_model.py         # attention-weighted GNN
-│   ├── symplectic_integrator.py   # velocity-Verlet / symplectic rollout
-│   ├── train.py                   # EMPTY
-│   ├── rollout.py                 # EMPTY
-│   ├── stability.py               # EMPTY
-│   ├── viz.py                     # EMPTY
-│   ├── rollout_trainer.py         # NOT FUNCTIONAL (5 undefined names)
-│   └── noise_augmentation.py      # NOT FUNCTIONAL (no `import torch`)
+│   ├── attention_viz.py           # attention-weight heatmap
+│   └── symplectic_integrator.py   # velocity-Verlet / symplectic rollout
 ├── tests/
-│   ├── test_sim.py                # 5 physics tests (passing)
-│   └── test_model.py              # EMPTY
+│   ├── test_sim.py                # integrator and trajectory sanity
+│   ├── test_dataset.py            # normaliser, graph features, label sources
+│   ├── test_physics.py            # momentum, energy, symplectic drift
+│   ├── test_model.py              # shapes, permutation equivariance, residuals
+│   ├── test_rollout.py            # rollout history shape and energy bookkeeping
+│   ├── test_protocol.py           # splits, leakage, normaliser scope
+│   ├── test_training.py           # seeding, batching, metrics
+│   └── test_paths_cli.py          # directory independence and dispatch
 ├── data/simulated/
 │   └── milestone_trajectory.npz   # 2000 snapshots, 3 bodies, 20 yr
 ├── checkpoints/gnn/               # best_model.pt + normalizer.npz (only these are committed)
@@ -195,8 +201,8 @@ Learned-N-Body-Surrogate/
 └── AUDIT_REPORT.md                # full audit, 2026-12-03
 ```
 
-Training and evaluation scripts live at the repository root. `run_all_phases.sh` runs
-Phases 8–12; it does not install the package, generate the base dataset, or run the tests.
+Training and evaluation scripts live at the repository root. `Makefile` is the task
+runner: `make test`, `make lint`, `make typecheck`, `make reproduce`.
 
 ---
 
@@ -277,8 +283,9 @@ planned (AUDIT_REPORT F15).
   nothing to learn. The residual experiment is not informative without a target that the
   analytical prior cannot express.
 - **Phase 9 — Hamiltonian NN.** Measured drift **10.68%**, versus 1,218,937% for the GNN
-  on the same rollout. The integrators differ: the HNN is rolled out with explicit Euler,
-  the GNN with velocity-Verlet.
+  on the same rollout. That figure predates Phase 1: the HNN rollout now uses
+  kick-drift-kick and `train_hnn.py` uses central-difference `dp/dt`, so it must be
+  re-derived before being quoted again.
 - **Phase 10 — attention and interpretability.** `attention_model.py` and
   `analyze_attention_patterns.py` exist; results unverified.
 - **Phase 11 — real exoplanet systems.** `scripts/setup_real_systems.py` and
@@ -291,29 +298,24 @@ planned (AUDIT_REPORT F15).
 
 ## Known limitations
 
-1. **Analytical labels.** Targets are the closed-form Newtonian acceleration, not
-   quantities derived from REBOUND. The model regresses a known formula.
-2. **Temporal leakage in the split.** `random_split` over consecutive snapshots; every
-   test sample has a training neighbour within 1–2 timesteps. Test MSE is not a
-   generalisation measure.
-3. **Normaliser fitted on the full dataset**, before the split, so its statistics include
-   validation and test data.
-4. **Single system, single configuration.** One 3-body trajectory, 1999 samples. No
-   held-out system in the training pipeline.
-5. **Unseeded training.** Only the split generator is seeded. Re-running `train_*.py`
-   cannot reproduce the committed checkpoints.
-6. **Stale baseline artefact.** `checkpoints/baseline/best_model.pt` predates the
-   normalisation fix, has no companion `normalizer.npz`, and is evaluated using the GNN's
-   normaliser. Its R² of 0.259 is an artefact; retraining gives 0.99998.
-7. **Non-functional modules.** `train.py`, `rollout.py` (in `src/`), `stability.py` and
-   `viz.py` are empty; `rollout_trainer.py` references five undefined names;
-   `noise_augmentation.py` uses `torch` without importing it.
-8. **No test coverage for the learned models.** `tests/test_model.py` is empty; no physics
-   invariant is asserted for any learned surrogate.
-9. **Integrator confounding.** HNN rollouts use Euler while GNN rollouts use
-   velocity-Verlet, so their energy drift is not directly comparable.
-10. **Long-horizon divergence.** Both learned models depart sharply from the reference
-    within ~250 steps. This is expected for chaotic systems but is not quantified here.
+1. **The analytic prior equals the target on this dataset.** `a_prior` matches the
+   differenced label to 0.07%, so a residual model has nothing to learn. Supplying a
+   target the analytic prior cannot express (REBOUNDx, a GR correction) is still open.
+2. **One system, one seed.** One 3-body trajectory and seed 0. No held-out system in the
+   training pipeline and no error bars; a multi-seed and multi-system sweep is the
+   cheapest next improvement.
+3. **HNN figure is pre-Phase-1.** The 10.68% drift quoted in Phase 9 was measured with an
+   explicit-Euler rollout. Rollout and training now use kick-drift-kick and
+   central-difference `dp/dt`, but the HNN has not been re-measured.
+4. **Cross-system generalisation is poor** and was measured under the old protocol
+   (`evaluate_generalization.py`, `generate_varied_systems.py` are not on the Phase 1
+   protocol).
+5. **Long-horizon divergence.** Both learned models depart sharply from the reference
+   within ~250 steps. This is expected for chaotic systems but is not quantified here.
+6. **Formatting is not enforced.** `ruff format --check` would still change 32 files; only
+   lint, types and tests gate CI.
+7. **Residual coverage gap.** Coverage is 94%, the largest gap being `cli.py`'s dispatch
+   branches, which need a subprocess-level test.
 
 ---
 
@@ -323,11 +325,12 @@ planned (AUDIT_REPORT F15).
 |---|---|
 | Package installs and imports | ✅ verified on Python 3.13.13 |
 | Simulation dataset reproducible from `sim.py` | ✅ deterministic — `max\|Δpos\| = 0.0` in the same env; 3.5e-12 AU across numpy builds |
-| Physics tests | ✅ 5 passing |
-| Training reproducible from a seed | ❌ not seeded |
-| One-command end-to-end reproduction | ❌ no entry point |
+| Physics tests | ✅ 109 passing, `src/` at 94% coverage |
+| Training reproducible from a seed | ✅ `set_seed` + deterministic algorithms; `make reproduce` is byte-identical |
+| One-command end-to-end reproduction | ✅ `make reproduce`, `nbody-report` |
+| Lint and type checks | ✅ `ruff check .` and `mypy src` clean, gating CI and pre-commit |
 | CI runs the real test suite | ✅ `.github/workflows/cml.yaml` |
-| Checkpoints for all published models committed | ❌ only the GNN's |
+| Checkpoints for all published models committed | ⚠️ weights are not; the normaliser and `*.meta.json` provenance for the Phase 1 checkpoints are |
 
 The full audit — 38 findings, severity-tagged, with the exact command and output behind
 each number on this page — is in [AUDIT_REPORT.md](AUDIT_REPORT.md), along with a phased

@@ -21,13 +21,13 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from rollout import compute_energy, compute_trajectory_error, rollout_hnn, rollout_trajectory
 
 from nbody_surrogate.baseline import MLPBaseline
 from nbody_surrogate.dataset import Normalizer, load_trajectory
 from nbody_surrogate.hamiltonian_model import HamiltonianNN
 from nbody_surrogate.model import GNNSurrogate
 from nbody_surrogate.residual_model import ResidualGNNSurrogate
-from rollout import compute_energy, compute_trajectory_error, rollout_hnn, rollout_trajectory
 
 DATA_PATH = Path("data/simulated/milestone_trajectory.npz")
 ROLLOUT_STEPS = 500

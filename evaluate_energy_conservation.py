@@ -16,11 +16,11 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
+from rollout import compute_energy, rollout_hnn, rollout_trajectory
 
 from nbody_surrogate.dataset import Normalizer, load_trajectory
 from nbody_surrogate.hamiltonian_model import HamiltonianNN
 from nbody_surrogate.model import GNNSurrogate
-from rollout import compute_energy, rollout_hnn, rollout_trajectory
 
 ROLLOUT_STEPS = 500
 DT = 0.01
