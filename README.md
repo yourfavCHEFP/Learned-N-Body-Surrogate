@@ -102,11 +102,19 @@ Ratios are of *normalised* MSE, not physical acceleration error. **Conclusion: p
 out-of-distribution generalisation.** This is the one quantitative claim from the original
 README that survives re-measurement, and it is reproduced faithfully.
 
+### Benchmark vs numerical integration
+
+`python scripts/benchmark.py --starts 12 --steps 100` rolls velocity-Verlet, the GNN and
+the MLP out from identical held-out states. Across twelve start states neither learned
+model beats the integrator in any of them — 1.92% and 1.66% RMS position error against
+0.13% — and the two learned models are statistically indistinguishable from each other.
+Full table, confidence intervals and caveats: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
 ### Code health
 
 | Check | Result |
 |---|---|
-| `pytest -q` | **109 passed** |
+| `pytest -q` | **112 passed** |
 | `ruff check .` | **0 findings** |
 | `mypy src` | **0 errors** |
 | Coverage of `src/nbody_surrogate` | **94%** (CI gate: 70%) |

@@ -18,18 +18,19 @@ Three methods are integrated from the same state for the same number of steps:
   gnn              the Phase 1 chronological-split GNN checkpoint
   mlp              the Phase 1 chronological-split MLP checkpoint
 
-Two quantities are reported:
+Rollouts are repeated from several start states spread across the held-out
+region, and every reported figure is the mean over those starts with a 95%
+confidence interval. A single rollout is one realisation of a chaotic system,
+so quoting it alone overstates what is known; the spread is the result.
 
-  one-step MSE     mean squared error of the predicted acceleration against the
-                   held-out labels, in normalised units, plus the analytical
-                   prior's error as a floor.
-  rollout error    RMS position error against the recorded REBOUND trajectory
-                   over the horizon, scaled by the system's RMS body separation
-                   so it reads as a fraction of the system size.
+Because all methods are integrated from identical states, the comparison is
+paired: the interesting quantity is the per-start difference between two methods,
+which removes the large variance that comes from some start states simply being
+harder than others.
 
 Usage:
     python scripts/benchmark.py
-    python scripts/benchmark.py --steps 200 --json
+    python scripts/benchmark.py --starts 12 --steps 100 --json
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from scipy import stats
 
 from nbody_surrogate.baseline import MLPBaseline
 from nbody_surrogate.builders import state_to_graph, state_to_mlp_input
@@ -77,6 +79,19 @@ def test_start_index(split_dir: Path, n_states: int) -> int:
         split = json.loads(meta.read_text())["config"]["split"]
         return int(split["test_first_last"][0])
     return int(n_states * 0.85)
+
+
+def choose_starts(first: int, last_possible: int, count: int) -> list[int]:
+    """Evenly spaced rollout start indices across the held-out region.
+
+    Even spacing rather than random sampling keeps the harness deterministic, so
+    a change in the reported numbers means a change in the models, not in the
+    draw.
+    """
+    if count <= 1 or last_possible <= first:
+        return [first]
+    grid = np.linspace(first, last_possible, count)
+    return sorted({int(round(value)) for value in grid})
 
 
 def build_gnn(split_dir: Path, device: torch.device) -> tuple[GNNSurrogate, dict]:
@@ -143,9 +158,40 @@ def integrate(
     return np.stack(history)
 
 
-def one_step_errors(
-    split_dir: Path, normalizer: Normalizer, limit: int
-) -> dict[str, float]:
+def summarise(values: list[float]) -> dict[str, float]:
+    """Mean, standard deviation and 95% confidence half-width for a sample.
+
+    A t-interval rather than a normal one because the number of rollout starts is
+    small (a dozen or so), where the normal approximation understates the width.
+    """
+    arr = np.asarray(values, dtype=float)
+    n = int(arr.size)
+    mean = float(arr.mean())
+    if n < 2:
+        return {"n": n, "mean": mean, "sd": 0.0, "ci95": 0.0, "median": mean,
+                "min": mean, "max": mean}
+    sd = float(arr.std(ddof=1))
+    half_width = float(stats.t.ppf(0.975, n - 1) * sd / np.sqrt(n))
+    return {
+        "n": n,
+        "mean": mean,
+        "sd": sd,
+        "ci95": half_width,
+        "median": float(np.median(arr)),
+        "min": float(arr.min()),
+        "max": float(arr.max()),
+    }
+
+
+def paired_difference(treatment: list[float], control: list[float]) -> dict[str, float]:
+    """Summarise a per-start difference, plus how often it favours the treatment."""
+    differences = [a - b for a, b in zip(treatment, control, strict=True)]
+    summary = summarise(differences)
+    summary["treatment_better_in"] = sum(1 for d in differences if d < 0)
+    return summary
+
+
+def one_step_errors(split_dir: Path, normalizer: Normalizer, limit: int) -> dict[str, float]:
     """Mean squared one-step acceleration error on the held-out tail."""
     trajectory = load_trajectory(milestone_trajectory())
     graphs = trajectory_to_graphs(trajectory, normalizer=normalizer)
@@ -179,9 +225,12 @@ def one_step_errors(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Benchmark surrogates against an integrator.")
+    parser = argparse.ArgumentParser(
+        description="Benchmark surrogates against an integrator, over several start states."
+    )
     parser.add_argument("--split-dir", type=Path, help="checkpoint directory to benchmark")
     parser.add_argument("--steps", type=int, default=100, help="rollout horizon in steps")
+    parser.add_argument("--starts", type=int, default=12, help="number of start states to sweep")
     parser.add_argument("--limit", type=int, default=0, help="cap the one-step sample count")
     parser.add_argument("--json", action="store_true", help="print JSON instead of a table")
     args = parser.parse_args(argv)
@@ -197,11 +246,13 @@ def main(argv: list[str] | None = None) -> int:
     times = trajectory["times"]
     dt = float(times[1] - times[0])
 
-    start = test_start_index(split_dir, n_states=len(times))
-    horizon = min(args.steps, len(times) - start - 1)
+    first = test_start_index(split_dir, n_states=len(times))
+    horizon = min(args.steps, len(times) - first - 1)
     if horizon < 1:
         print("not enough held-out states for a rollout", file=sys.stderr)
         return 1
+
+    starts = choose_starts(first, len(times) - horizon - 1, args.starts)
 
     device = torch.device("cpu")
     gnn_model, gnn_config = build_gnn(split_dir, device)
@@ -210,60 +261,78 @@ def main(argv: list[str] | None = None) -> int:
         {"gnn": gnn_model, "mlp": mlp_model}, normalizer, masses, G, device
     )
 
-    centred = positions[start] - positions[start].mean(axis=0)
-    scale = float(np.sqrt((centred**2).sum(axis=1).mean()))
-    truth = positions[start : start + horizon + 1]
+    per_start: dict[str, list[float]] = {name: [] for name in acc_fns}
+    per_start_seconds: dict[str, list[float]] = {name: [] for name in acc_fns}
+    for start in starts:
+        centred = positions[start] - positions[start].mean(axis=0)
+        scale = float(np.sqrt((centred**2).sum(axis=1).mean()))
+        truth = positions[start : start + horizon + 1]
+        for name, acc_fn in acc_fns.items():
+            began = time.perf_counter()
+            predicted = integrate(acc_fn, positions[start], velocities[start], dt, horizon)
+            per_start_seconds[name].append(time.perf_counter() - began)
+            error = float(np.sqrt(((predicted - truth) ** 2).sum(axis=2).mean()))
+            per_start[name].append(error / scale)
 
-    results: dict[str, dict[str, float]] = {}
-    for name, acc_fn in acc_fns.items():
-        began = time.perf_counter()
-        predicted = integrate(acc_fn, positions[start], velocities[start], dt, horizon)
-        elapsed = time.perf_counter() - began
-        error = float(np.sqrt(((predicted - truth) ** 2).sum(axis=2).mean()))
-        results[name] = {
-            "rollout_rms_error": error,
-            "rollout_error_fraction": error / scale,
-            "final_error_fraction": float(
-                np.sqrt(((predicted[-1] - truth[-1]) ** 2).sum(axis=1).mean()) / scale
-            ),
-            "seconds": elapsed,
-        }
+    summaries = {name: summarise(values) for name, values in per_start.items()}
+    comparisons = {
+        "gnn_vs_mlp": paired_difference(per_start["gnn"], per_start["mlp"]),
+        "gnn_vs_velocity_verlet": paired_difference(
+            per_start["gnn"], per_start["velocity-verlet"]
+        ),
+        "mlp_vs_velocity_verlet": paired_difference(
+            per_start["mlp"], per_start["velocity-verlet"]
+        ),
+    }
 
     one_step = one_step_errors(split_dir, normalizer, args.limit)
-    for name in results:
+    for name in summaries:
         if name in one_step:
-            results[name]["one_step_mse"] = one_step[name]
+            summaries[name]["one_step_mse"] = one_step[name]
+        summaries[name]["seconds_mean"] = float(np.mean(per_start_seconds[name]))
 
     payload = {
         "split_dir": split_dir.name,
-        "start_index": start,
+        "starts": starts,
         "steps": horizon,
         "dt": dt,
         "n_bodies": len(masses),
-        "separations_rms": scale,
         "gnn_config": gnn_config,
         "mlp_config": mlp_config,
-        "results": results,
+        "results": summaries,
+        "paired": comparisons,
+        "per_start_error_fraction": per_start,
     }
 
     if args.json:
         print(json.dumps(payload, indent=2))
         return 0
 
-    print(f"split {split_dir.name}  start {start}  steps {horizon}  dt {dt:.6g}")
-    print(f"RMS body separation at start: {scale:.6g}\n")
+    print(f"split {split_dir.name}  starts {len(starts)}  steps {horizon}  dt {dt:.6g}")
+    print(f"start indices {starts[0]}..{starts[-1]}\n")
     header = (
-        f"{'method':<16}{'one-step MSE':>14}{'rollout RMS':>14}{'final err':>12}{'seconds':>10}"
+        f"{'method':<16}{'mean':>10}{'sd':>10}{'95% CI':>10}"
+        f"{'median':>10}{'one-step MSE':>15}"
     )
+    print(f"Rollout RMS error, percent of system size, over {len(starts)} start states")
     print(header)
     print("-" * len(header))
-    for name, metrics in results.items():
-        one = f"{metrics['one_step_mse']:.3e}" if "one_step_mse" in metrics else "--"
+    for name, summary in summaries.items():
+        one = f"{summary['one_step_mse']:.3e}" if "one_step_mse" in summary else "--"
         print(
-            f"{name:<16}{one:>14}{metrics['rollout_error_fraction'] * 100:>13.4f}%"
-            f"{metrics['final_error_fraction'] * 100:>11.4f}%{metrics['seconds']:>10.2f}"
+            f"{name:<16}{summary['mean'] * 100:>9.4f}%{summary['sd'] * 100:>9.4f}%"
+            f"{summary['ci95'] * 100:>9.4f}%{summary['median'] * 100:>9.4f}%{one:>15}"
         )
-    print("\nOne-step MSE is in normalised units; rollout errors are fractions of system size.")
+
+    print("\nPaired differences per start (negative means the first method is better)")
+    for label, summary in comparisons.items():
+        left, right = label.split("_vs_")
+        print(
+            f"  {left} - {right}: {summary['mean'] * 100:+.4f}% "
+            f"(95% CI {summary['ci95'] * 100:.4f}%), "
+            f"{left} better in {summary['treatment_better_in']}/{summary['n']} starts"
+        )
+    print("\nOne-step MSE is in normalised units; errors are fractions of system size.")
     return 0
 
 
