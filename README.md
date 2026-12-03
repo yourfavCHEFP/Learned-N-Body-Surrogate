@@ -329,9 +329,11 @@ planned (AUDIT_REPORT F15).
 - **Phase 10 — attention and interpretability.** `attention_model.py` and
   `analyze_attention_patterns.py` exist; results unverified.
 - **Phase 11 — real exoplanet systems.** `scripts/setup_real_systems.py` and
-  `scripts/validate_real_systems.py` provide NASA Exoplanet Archive and JPL Horizons
-  tooling. No real-system trajectory is committed, so no Phase 11 validation result is
-  reproduced here.
+  `scripts/validate_real_systems.py` build and check NASA Exoplanet Archive trajectories.
+  The pipeline is now exercised end to end: TRAPPIST-1 and Kepler-11 regenerate with a
+  recorded `G` and pass an energy-drift threshold. No trained model is evaluated on them,
+  so this is an integration check, not a Phase 11 result. See
+  [docs/PROVENANCE.md](docs/PROVENANCE.md) for what the earlier output was missing.
 - **Phase 12 — cross-system generalisation.** Re-measured above; the conclusion holds.
 
 ---
