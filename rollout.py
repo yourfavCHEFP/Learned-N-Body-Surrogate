@@ -17,11 +17,15 @@ from nbody_surrogate.dataset import (
     trajectory_to_graphs,
 )
 from nbody_surrogate.model import GNNSurrogate
+from nbody_surrogate.protocol import energy_drift_stats
+from nbody_surrogate.symplectic_integrator import (
+    velocity_verlet_step as _hnn_verlet_step,
+)
 
 # Paths
 DATA_PATH = Path("data/simulated/milestone_trajectory.npz")
-MLP_CHECKPOINT = Path("checkpoints/baseline/best_model.pt")
-GNN_CHECKPOINT = Path("checkpoints/gnn/best_model.pt")
+MLP_CHECKPOINT = Path("checkpoints/phase1_chronological_differenced/mlp.pt")
+GNN_CHECKPOINT = Path("checkpoints/phase1_chronological_differenced/gnn.pt")
 OUTPUT_DIR = Path("checkpoints")
 
 # Rollout parameters
@@ -133,12 +137,25 @@ def velocity_verlet_step(
 
     new_positions = positions + velocities * dt + 0.5 * accelerations * dt**2
 
+    # Velocity predicted for the END of the step. The acceleration evaluated
+    # next must be the force at the state the integrator is advancing *to*.
+    # The original code passed `velocities` -- the start-of-step value -- so it
+    # mixed two different times and broke the symplectic structure: even a
+    # perfect force model drifts in energy under that scheme. This is a
+    # predictor, not a fully implicit solve; for velocity-dependent learned
+    # forces that is the standard explicit treatment.
+    velocities_pred = velocities + accelerations * dt
+
     if is_gnn:
-        graph = _build_gnn_graph(new_positions, velocities, masses, normalizer, device, G)
+        graph = _build_gnn_graph(
+            new_positions, velocities_pred, masses, normalizer, device, G
+        )
         with torch.no_grad():
             new_accelerations = model(graph).cpu().numpy()
     else:
-        flat_input = _build_mlp_input(new_positions, velocities, masses, normalizer, device)
+        flat_input = _build_mlp_input(
+            new_positions, velocities_pred, masses, normalizer, device
+        )
         with torch.no_grad():
             flat_output = model(flat_input).cpu().numpy()
         new_accelerations = flat_output.reshape(n_bodies, 3)
@@ -225,8 +242,8 @@ def rollout_hnn(
     HNN predicts (dq/dt, dp/dt) = (dH/dp, -dH/dq) directly via autograd, not
     an acceleration to feed into velocity-Verlet -- so it needs its own
     integrator, not `rollout_trajectory`/`velocity_verlet_step` above.
-    Uses plain explicit Euler on (q, p), matching the same finite-difference
-    convention `train_hnn.py` used to build its training targets.
+    Uses kick-drift-kick (velocity-Verlet on (q, p)), matching the GNN path's
+    integrator so the energy comparison between the two is like-for-like.
     """
     n_bodies = len(masses)
     positions_history = np.zeros((num_steps + 1, n_bodies, 3))
@@ -243,12 +260,15 @@ def rollout_hnn(
 
     model.eval()
     for step in range(num_steps):
-        # time_derivative needs gradient tracking internally (see train_hnn.py);
-        # we still don't want it to build a graph across steps, so detach
-        # immediately after each step's derivative is computed.
-        dq_dt, dp_dt = model.time_derivative(q, p, m)
-        q = (q + dt * dq_dt).detach()
-        p = (p + dt * dp_dt).detach()
+        # Kick-drift-kick, the same scheme the GNN path uses: half momentum
+        # kick, full position drift, half momentum kick. The pre-Phase-1 code
+        # used a single explicit Euler step here, which is not symplectic and
+        # made the HNN's energy drift incomparable with the GNN's.
+        # velocity_verlet_step calls time_derivative internally, which needs
+        # grad tracking; detach once the step is complete so no graph is kept
+        # across steps.
+        q_next, p_next = _hnn_verlet_step(q, p, m, model.time_derivative, dt)
+        q, p = q_next.detach(), p_next.detach()
 
         positions_history[step + 1] = q.squeeze(0).cpu().numpy()
         velocities_history[step + 1] = (p.squeeze(0).cpu().numpy()) / masses[:, None]
@@ -483,7 +503,9 @@ def main() -> None:
 
     print("\nLoading trained models...")
     normalizer = Normalizer.load(GNN_CHECKPOINT.parent / "normalizer.npz")
-    sample_graph = trajectory_to_graphs(trajectory, normalizer=normalizer)[0]
+    sample_graph = trajectory_to_graphs(
+        trajectory, normalizer=normalizer, label_source="differenced"
+    )[0]
     n_bodies = len(masses)
 
     mlp_model = MLPBaseline(
@@ -594,19 +616,20 @@ def main() -> None:
         f"{'Time-Averaged Position Error (AU)':<35} | {gnn_mean_err:<15.6f} | {mlp_mean_err:<15.6f}"
     )
 
-    gnn_energy_drift = (
-        np.abs(gnn_energies[-1] - gnn_energies[0]) / np.abs(gnn_energies[0]) * 100
+    gnn_drift = energy_drift_stats(gnn_energies)
+    mlp_drift = energy_drift_stats(mlp_energies)
+    true_drift = energy_drift_stats(true_energies)
+    print(
+        f"{'Final Energy Drift (%)':<35} | {gnn_drift['final_pct']:<15.4f} | {mlp_drift['final_pct']:<15.4f}"
     )
-    mlp_energy_drift = (
-        np.abs(mlp_energies[-1] - mlp_energies[0]) / np.abs(mlp_energies[0]) * 100
-    )
-    true_energy_drift = (
-        np.abs(true_energies[-1] - true_energies[0]) / np.abs(true_energies[0]) * 100
+    # Max over time, not the endpoint: a single final ratio can look small by
+    # accident of where the trajectory happens to land.
+    print(
+        f"{'Max |dE/E0| over run (%)':<35} | {gnn_drift['max_abs_pct']:<15.4f} | {mlp_drift['max_abs_pct']:<15.4f}"
     )
     print(
-        f"{'Final Energy Drift (%)':<35} | {gnn_energy_drift:<15.4f} | {mlp_energy_drift:<15.4f}"
+        f"{'REBOUND max |dE/E0| (%)':<35} | {true_drift['max_abs_pct']:<15.4e} |"
     )
-    print(f"{'REBOUND Energy Drift (%)':<35} | {true_energy_drift:<15.4f} |")
 
     print("=" * 70)
 

@@ -51,6 +51,33 @@ jobs:
         run: |
           cd /tmp && python -c "import nbody_surrogate; print(nbody_surrogate.__version__)"
 
+      - name: Verify entry points resolve off-tree
+        run: |
+          # Phase 2 done-check: `pip install -e .` then the console commands
+          # must work from any directory, not just the repository root.
+          cd /tmp && nbody-report --help > /dev/null && nbody-sim --help > /dev/null
+          echo "entry points OK"
+
+      - name: End-to-end smoke run (10 snapshots)
+        run: |
+          cd /tmp
+          nbody-sim --snapshots 10 --t-max 0.1 --out /tmp/smoke.npz
+          python - <<'PY'
+          import numpy as np
+          d = np.load("/tmp/smoke.npz")
+          assert "G" in d.files, "trajectory must store its own G"
+          assert d["positions"].shape == (10, 3, 3), d["positions"].shape
+          print("smoke OK:", sorted(d.files))
+          PY
+
+      - name: Reproducibility check (single epoch, two runs)
+        run: |
+          # Slow-but-real proof the pipeline is deterministic; the full
+          # `make reproduce` at 200 epochs is a local target, not a CI one.
+          nbody-report --epochs 1 --out /tmp/rep_a.json > /dev/null
+          nbody-report --epochs 1 --out /tmp/rep_b.json > /dev/null
+          cmp /tmp/rep_a.json /tmp/rep_b.json && echo "deterministic: OK"
+
       - name: Run the test suite
         run: python -m pytest -q
 

@@ -47,37 +47,47 @@ Both are documented as limitations, not hidden. Fixing them is Phase 1 of
 
 ## Results
 
-All figures measured on 2026-12-03 at commit `99081dd`. Reproduce with the commands in
-[Evaluation](#evaluation).
+All figures below are **Phase 1** numbers, measured 2026-12-03 under a protocol that
+measures what it claims: chronological split with an embargo, normaliser fitted on the
+training slice only, one-step targets by central difference, and the rollout scored over
+data the models never trained on. Full detail, limitations and reproduction steps are in
+[PHASE1_RESULTS.md](PHASE1_RESULTS.md); regenerate everything with:
 
-### One-step acceleration prediction
+```bash
+python phase1_report.py --epochs 200 --compare-splits
+```
+
+### One-step acceleration prediction (held-out tail, normalised)
 
 | Model | Parameters | Test MSE | R² |
 |---|---|---|---|
-| GNN surrogate | 137,731 | 1.064e-05 | 0.999984 |
-| MLP baseline — **as committed** | 20,489 | 4.906e-01 | **0.258980** |
-| MLP baseline — **retrained with current code** | 20,489 | 1.374e-05 | 0.999979 |
+| MLP baseline | 20,489 | **8.687e-06** | **0.9999869** |
+| GNN surrogate | 137,731 | 4.152e-05 | 0.9999373 |
 
-The committed MLP checkpoint predates the normalisation fix and has no matching
-normaliser (see [Known limitations](#known-limitations)). Against an honestly retrained
-baseline the GNN's one-step advantage is **22.6%**, not the previously advertised 37%.
-The 37% figure was not reproducible under any configuration available in the repository.
+**The MLP baseline wins on every one-step metric**, by a factor of 4.8 on MSE. The
+GNN's previously advertised 37% advantage was an artefact of three compounding defects: a
+baseline checkpoint that predated the normalisation fix, that checkpoint being loaded with
+the *GNN's* normaliser, and a random split that placed every "test" sample within one
+timestep of a training sample. Neither the 37% figure nor the intermediate 22.6% survives
+a fair protocol.
 
-### 500-step autoregressive rollout (5 years)
+### Autoregressive rollout over the held-out tail (281 steps, 2.81 yr)
 
-| Model | Final mean position error | Final energy drift |
+| Model | Final mean position error | Max abs(ΔE/E₀) |
 |---|---|---|
-| GNN surrogate | 29.74 AU | 1,218,937% |
-| MLP baseline (retrained) | **6.67 AU** | **1,199,564%** |
-| MLP baseline (as committed) | 9.18 AU | 256,932% |
-| REBOUND (ground truth) | 0.00 AU | **0.0000%** |
+| MLP baseline | **0.0839 AU** | **58.83%** |
+| GNN surrogate | 0.3962 AU | 547.34% |
+| REBOUND (ground truth) | 0.00 AU | **4.887e-09%** |
 
-**The GNN does not conserve energy better than the baseline.** Measured drift differs by
-1.6% in the wrong direction, and both learned models are catastrophically worse than the
-symplectic reference, whose drift is machine precision (max relative drift of the stored
-trajectory: **6.98e-11** over 20 yr). The baseline also predicts the trajectory 4.5×
-better over this horizon. Any claim that graph structure preserves physical constraints
-is unsupported by this evaluation.
+**The GNN does not conserve energy better than the baseline** — it is 9.3× worse at this
+horizon, and predicts the trajectory 4.7× worse. Both learned models are far from the
+symplectic reference, whose own drift is machine precision (4.9e-09% max over 2.81 yr).
+Any claim that graph structure preserves physical constraints remains unsupported by this
+evaluation.
+
+The horizon is 2.81 yr rather than the previously reported 5 yr because it now starts at
+the first held-out sample. The earlier 500-step figures rolled out entirely inside the
+training set.
 
 ### Cross-system generalisation (Phase 12)
 

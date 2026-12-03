@@ -7,7 +7,6 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-from torch.utils.data import random_split
 from torch_geometric.loader import DataLoader
 
 from nbody_surrogate.baseline import MLPBaseline
@@ -17,10 +16,17 @@ from nbody_surrogate.dataset import (
     trajectory_to_graphs,
 )
 from nbody_surrogate.model import GNNSurrogate
+from nbody_surrogate.protocol import chronological_split
 
 DATA_PATH = Path("data/simulated/milestone_trajectory.npz")
-MLP_CHECKPOINT = Path("checkpoints/baseline/best_model.pt")
-GNN_CHECKPOINT = Path("checkpoints/gnn/best_model.pt")
+# Phase 1 checkpoints. Both models in this directory were fitted on the same
+# training slice with the same normaliser, which is why one normaliser is
+# correct for both here. The pre-Phase-1 layout paired a Sep-20 baseline with
+# the GNN's normaliser -- a checkpoint mismatch, not a modelling result.
+CHECKPOINT_DIR = Path("checkpoints/phase1_chronological_differenced")
+MLP_CHECKPOINT = CHECKPOINT_DIR / "mlp.pt"
+GNN_CHECKPOINT = CHECKPOINT_DIR / "gnn.pt"
+NORMALIZER_PATH = CHECKPOINT_DIR / "normalizer.npz"
 OUTPUT_DIR = Path("checkpoints")
 
 
@@ -177,22 +183,19 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Running One-Step Evaluation on device: {device}")
 
-    # 1. Load dataset with exact same split seed
+    # 1. Load dataset under the Phase 1 protocol: chronological split, and the
+    #    normaliser that was fitted on the training slice and saved with these
+    #    checkpoints. The old code used random_split over consecutive
+    #    timesteps, which put every test sample within two steps of a training
+    #    sample.
     trajectory = load_trajectory(DATA_PATH)
-    normalizer = Normalizer.load(GNN_CHECKPOINT.parent / "normalizer.npz")
-    graphs = trajectory_to_graphs(trajectory, normalizer=normalizer)
-
-    n_samples = len(graphs)
-    n_train = int(n_samples * 0.7)
-    n_val = int(n_samples * 0.15)
-    n_test = n_samples - n_train - n_val
-
-    _, _, test_data = random_split(
-        graphs,
-        [n_train, n_val, n_test],
-        generator=torch.Generator().manual_seed(42),
+    normalizer = Normalizer.load(NORMALIZER_PATH)
+    graphs = trajectory_to_graphs(
+        trajectory, normalizer=normalizer, label_source="differenced"
     )
-    test_graphs = list(test_data)
+
+    split = chronological_split(len(graphs))
+    test_graphs = [graphs[i] for i in split.test]
     test_loader = DataLoader(test_graphs, batch_size=32, shuffle=False)
 
     # 2. Load MLP Baseline Checkpoint

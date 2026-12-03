@@ -34,24 +34,32 @@ def prepare_hnn_data(positions, velocities, masses):
 
     return positions, momenta, masses
 
-def compute_ground_truth_derivatives(positions, velocities, dt):
+def compute_ground_truth_derivatives(positions, velocities, masses, dt):
     """
-    Compute ground truth time derivatives from finite differences.
+    Compute ground truth time derivatives by central differences.
+
+    Targets are centred on interior samples, so each (q, p) input is paired
+    with derivatives evaluated at that same instant. The pre-Phase-1 version
+    used a forward difference for dp/dt and, worse, was handed *momenta* while
+    calling them velocities and returning them as dq/dt -- dq/dt must be the
+    velocity, so that target was off by a factor of the body's mass (exact only
+    for the 1 Msun star; 3e-6 and 9.5e-4 in error for the two planets).
 
     Args:
-        positions: (T, N, 3)
-        velocities: (T, N, 3)
+        positions: (T, N, 3) -- unused, kept for call-site clarity
+        velocities: (T, N, 3) velocities, NOT momenta
+        masses: (N,)
         dt: timestep
 
     Returns:
-        dq_dt_true: (T-1, N, 3) velocity at each step
-        dp_dt_true: (T-1, N, 3) force at each step
+        dq_dt_true: (T-2, N, 3) velocity at each interior step
+        dp_dt_true: (T-2, N, 3) force at each interior step
     """
-    # dq/dt = velocity (already have this)
-    dq_dt = velocities[:-1]  # (T-1, N, 3)
+    velocities = np.asarray(velocities, dtype=float)
+    momenta = velocities * np.asarray(masses, dtype=float)[None, :, None]
 
-    # dp/dt = force = m*a (compute from momentum differences)
-    dp_dt = np.diff(velocities, axis=0) / dt  # (T-1, N, 3)
+    dq_dt = velocities[1:-1]  # dq/dt = v, centred on interior samples
+    dp_dt = (momenta[2:] - momenta[:-2]) / (2.0 * dt)  # central difference
 
     return dq_dt, dp_dt
 
@@ -75,18 +83,17 @@ def train():
     # Prepare HNN data (positions, momenta, masses)
     q_data, p_data, m_data = prepare_hnn_data(pos, vel, masses)
 
-    # Compute ground truth derivatives
-    dq_dt_true, dp_dt_true = compute_ground_truth_derivatives(
-        pos, vel * masses[:, None], dt
-    )
+    # Compute ground truth derivatives (central differences, interior samples)
+    dq_dt_true, dp_dt_true = compute_ground_truth_derivatives(pos, vel, masses, dt)
 
-    # Convert to torch tensors
-    q_train = torch.tensor(q_data[:-1], dtype=torch.float32)  # (T-1, N, 3)
-    p_train = torch.tensor(p_data[:-1], dtype=torch.float32)  # (T-1, N, 3)
+    # Convert to torch tensors. Inputs are the interior samples so that every
+    # (q, p) pair lines up with derivatives evaluated at the same instant.
+    q_train = torch.tensor(q_data[1:-1], dtype=torch.float32)  # (T-2, N, 3)
+    p_train = torch.tensor(p_data[1:-1], dtype=torch.float32)  # (T-2, N, 3)
     m_train = torch.tensor(m_data, dtype=torch.float32)  # (N,)
 
-    dq_target = torch.tensor(dq_dt_true, dtype=torch.float32)  # (T-1, N, 3)
-    dp_target = torch.tensor(dp_dt_true, dtype=torch.float32)  # (T-1, N, 3)
+    dq_target = torch.tensor(dq_dt_true, dtype=torch.float32)  # (T-2, N, 3)
+    dp_target = torch.tensor(dp_dt_true, dtype=torch.float32)  # (T-2, N, 3)
 
     # Split train/val
     n_samples = len(q_train)
