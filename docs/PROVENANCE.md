@@ -95,6 +95,42 @@ The remaining stored trajectories (`hd_10180`, `hr_8799`, and the duplicate
 `kepler-11`) still carry no `G` and are reported as `UNVERIFIED` rather than assumed
 correct — regenerating them is a matter of running the same command.
 
-## Still open
+## Q1 — where did the 17.4% energy-drift figure come from?
 
-- **Q1** — where the 17.4% energy-drift figure came from.
+Command: `git log --all -S"17.4" -- README.md`
+
+It was not a GNN number. In the original README it appears in the baseline comparison
+table as the drift attributed to **REBOUND, the ground-truth integrator**:
+
+| | Final error | Energy drift |
+| --- | --- | --- |
+| GNN surrogate | 18.08 AU | 193% |
+| MLP baseline | 14.04 AU | 5395% |
+| REBOUND (ground truth) | 0.0 AU | 17.4% |
+
+The original text then used it sympathetically: *"while neither model matches REBOUND's
+symplectic conservation (17.4% drift), the GNN's structured approach maintains
+significantly better energy stability."* Treating 17.4% as the standard to be judged
+against is what made 193% read as respectable rather than catastrophic.
+
+**That attribution cannot be correct.** REBOUND's WHFast is symplectic by construction —
+conserving energy is the entire reason it is used as the reference. The measurement now
+available contradicts it by about nine orders of magnitude:
+
+| source | energy drift |
+| --- | --- |
+| `scripts/validate_real_systems.py` on the committed milestone trajectory | 0.0000% |
+| Phase 1 record for the committed trajectory | 6.98e-11 relative |
+| original README attribution to REBOUND | 17.4% |
+
+So Q1 resolves as a defect in the measurement rather than a mystery about the model: the
+energy metric in that run was computed incorrectly — the same wrong-`G` / mismatched-state
+class of error the audit found elsewhere — and the resulting figure was then attributed to
+the reference integrator and used to soften the GNN's own drift by comparison.
+
+## Status
+
+All eight questions in §4 of the audit are now resolved. Q2–Q7 were closed by the
+remediation itself; Q3 and Q4 by [the measurements above](#q3-do-the-phase-812-checkpoints-predate-the-normalisation-fix);
+Q8 by [the real-system pipeline](#q8-did-the-trappist-1--kepler-11-validation-ever-run);
+and Q1 by the git history.
