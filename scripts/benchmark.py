@@ -94,6 +94,26 @@ def choose_starts(first: int, last_possible: int, count: int) -> list[int]:
     return sorted({int(round(value)) for value in grid})
 
 
+def make_blend(
+    prior: AccelerationFn, surrogate: AccelerationFn, alpha: float
+) -> AccelerationFn:
+    """Trust-region blend of the analytical prior and a surrogate.
+
+    ``alpha = 0`` reproduces velocity-Verlet exactly and ``alpha = 1`` is the pure
+    surrogate, so a sweep over alpha asks a specific question: how much of an
+    exact acceleration budget has to be replaced by the model before the rollout
+    degrades? On a dataset whose labels *are* the analytical force, any alpha
+    above zero can only add error, and the sweep measures how fast.
+    """
+
+    def blended(positions: np.ndarray, velocities: np.ndarray) -> np.ndarray:
+        prior_acc = prior(positions, velocities)
+        model_acc = surrogate(positions, velocities)
+        return prior_acc + alpha * (model_acc - prior_acc)
+
+    return blended
+
+
 def build_gnn(split_dir: Path, device: torch.device) -> tuple[GNNSurrogate, dict]:
     """Load the GNN with the architecture its sidecar records."""
     meta_path = split_dir / "gnn.meta.json"
@@ -232,6 +252,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--steps", type=int, default=100, help="rollout horizon in steps")
     parser.add_argument("--starts", type=int, default=12, help="number of start states to sweep")
     parser.add_argument("--limit", type=int, default=0, help="cap the one-step sample count")
+    parser.add_argument(
+        "--alphas",
+        help="comma-separated trust-region weights to sweep, e.g. 0,0.25,0.5,1",
+    )
     parser.add_argument("--json", action="store_true", help="print JSON instead of a table")
     args = parser.parse_args(argv)
 
@@ -260,6 +284,13 @@ def main(argv: list[str] | None = None) -> int:
     acc_fns = make_acceleration_fns(
         {"gnn": gnn_model, "mlp": mlp_model}, normalizer, masses, G, device
     )
+    if args.alphas:
+        alphas = [float(value) for value in args.alphas.split(",")]
+        prior_fn = acc_fns["velocity-verlet"]
+        acc_fns = {
+            f"blend a={alpha:g}": make_blend(prior_fn, acc_fns["gnn"], alpha)
+            for alpha in alphas
+        }
 
     per_start: dict[str, list[float]] = {name: [] for name in acc_fns}
     per_start_seconds: dict[str, list[float]] = {name: [] for name in acc_fns}
@@ -275,15 +306,15 @@ def main(argv: list[str] | None = None) -> int:
             per_start[name].append(error / scale)
 
     summaries = {name: summarise(values) for name, values in per_start.items()}
-    comparisons = {
-        "gnn_vs_mlp": paired_difference(per_start["gnn"], per_start["mlp"]),
-        "gnn_vs_velocity_verlet": paired_difference(
-            per_start["gnn"], per_start["velocity-verlet"]
-        ),
-        "mlp_vs_velocity_verlet": paired_difference(
-            per_start["mlp"], per_start["velocity-verlet"]
-        ),
-    }
+    comparisons: dict[str, dict[str, float]] = {}
+    if "velocity-verlet" in per_start:
+        for name in per_start:
+            if name != "velocity-verlet":
+                comparisons[f"{name} vs velocity-verlet"] = paired_difference(
+                    per_start[name], per_start["velocity-verlet"]
+                )
+    if "gnn" in per_start and "mlp" in per_start:
+        comparisons["gnn vs mlp"] = paired_difference(per_start["gnn"], per_start["mlp"])
 
     one_step = one_step_errors(split_dir, normalizer, args.limit)
     for name in summaries:
@@ -324,14 +355,15 @@ def main(argv: list[str] | None = None) -> int:
             f"{summary['ci95'] * 100:>9.4f}%{summary['median'] * 100:>9.4f}%{one:>15}"
         )
 
-    print("\nPaired differences per start (negative means the first method is better)")
-    for label, summary in comparisons.items():
-        left, right = label.split("_vs_")
-        print(
-            f"  {left} - {right}: {summary['mean'] * 100:+.4f}% "
-            f"(95% CI {summary['ci95'] * 100:.4f}%), "
-            f"{left} better in {summary['treatment_better_in']}/{summary['n']} starts"
-        )
+    if comparisons:
+        print("\nPaired differences per start (negative means the first method is better)")
+        for label, summary in comparisons.items():
+            left, right = label.split(" vs ")
+            print(
+                f"  {left} - {right}: {summary['mean'] * 100:+.4f}% "
+                f"(95% CI {summary['ci95'] * 100:.4f}%), "
+                f"{left} better in {summary['treatment_better_in']}/{summary['n']} starts"
+            )
     print("\nOne-step MSE is in normalised units; errors are fractions of system size.")
     return 0
 
