@@ -7,15 +7,11 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader
 
-from nbody_surrogate.baseline import MLPBaseline  # ← MISSING IMPORT!
-from nbody_surrogate.dataset import (
-    Normalizer,
-    compute_gravitational_accelerations,
-    load_trajectory,
-    trajectory_to_graphs,  # ← Fixed: was trajectory_to_graph (missing 's')
-)
+from nbody_surrogate.baseline import MLPBaseline
+from nbody_surrogate.dataset import load_trajectory, trajectory_to_graphs
+from nbody_surrogate.protocol import chronological_split, fit_normalizer_on_train
 
 # Training hyperparameters
 BATCH_SIZE = 32
@@ -27,6 +23,9 @@ N_LAYERS = 2
 # Data parameters
 DATA_PATH = Path("data/simulated/milestone_trajectory.npz")
 TRAIN_SPLIT = 0.7
+
+# One-step target source: central differences of the simulated velocities.
+LABEL_SOURCE = "differenced"
 VAL_SPLIT = 0.15
 TEST_SPLIT = 0.15
 
@@ -110,38 +109,29 @@ def main():
     print("Loading trajectory data...")
     trajectory = load_trajectory(DATA_PATH)
 
-    # Compute accelerations
-    print("Computing gravitational accelerations...")
-    accelerations = compute_gravitational_accelerations(
-        trajectory["positions"], trajectory["masses"], G=trajectory["G"]
-    )
+    # Split BEFORE fitting anything. The normaliser must never see a validation
+    # or test sample, and a random shuffle over consecutive timesteps puts
+    # every "test" sample within a couple of steps of a training sample.
+    n_samples = len(trajectory["times"]) - 1  # one-step graphs
+    split = chronological_split(n_samples, train_frac=TRAIN_SPLIT, val_frac=VAL_SPLIT)
+    print(f"Split: {split.sizes} (embargo {split.embargo} steps)")
 
-    # Create normalizer
-    print("Fitting normalizer...")
-    normalizer = Normalizer.fit(
-        masses=trajectory["masses"],
-        positions=trajectory["positions"],
-        velocities=trajectory["velocities"],
-        accelerations=accelerations,
-    )
+    # Create normalizer on the training slice only
+    print("Fitting normalizer on training slice...")
+    normalizer = fit_normalizer_on_train(trajectory, split, source=LABEL_SOURCE)
     normalizer.save(CHECKPOINT_DIR / "normalizer.npz")
 
     # Convert trajectory to graphs (now actually normalized)
     print("Converting trajectory to graphs...")
-    graphs = trajectory_to_graphs(trajectory, normalizer=normalizer)
+    graphs = trajectory_to_graphs(
+        trajectory, normalizer=normalizer, label_source=LABEL_SOURCE
+    )
     print(f"Created {len(graphs)} graph samples")
 
-    # Split dataset
-    n_samples = len(graphs)
-    n_train = int(n_samples * TRAIN_SPLIT)
-    n_val = int(n_samples * VAL_SPLIT)
-    n_test = n_samples - n_train - n_val
-
-    train_data, val_data, test_data = random_split(
-        graphs,
-        [n_train, n_val, n_test],
-        generator=torch.Generator().manual_seed(42),
-    )
+    # Index the graphs with the protocol split
+    train_data = [graphs[i] for i in split.train]
+    val_data = [graphs[i] for i in split.val]
+    test_data = [graphs[i] for i in split.test]
 
     print(f"Split: {len(train_data)} train, {len(val_data)} val, {len(test_data)} test")
 

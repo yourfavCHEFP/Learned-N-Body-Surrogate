@@ -1,0 +1,41 @@
+{
+  "checkpoint_sha256": "de896e70b80ce83c59e6dc097c4215bf356248af3af98560e6399017fad2f122",
+  "config": {
+    "dt_years": 0.01000500250125036,
+    "epochs": 200,
+    "gnn": {
+      "hidden_dim": 64,
+      "num_mp_layers": 3
+    },
+    "label_source": "differenced",
+    "mlp": {
+      "hidden_dim": 128,
+      "n_layers": 2
+    },
+    "rollout_horizon_steps": 1994,
+    "split": {
+      "embargo": 0,
+      "kind": "random",
+      "sizes": {
+        "test": 301,
+        "train": 1399,
+        "val": 299
+      },
+      "test_first_last": [
+        5,
+        1998
+      ],
+      "train_first_last": [
+        0,
+        1997
+      ],
+      "val_first_last": [
+        3,
+        1995
+      ]
+    }
+  },
+  "git_sha": "978e1d3c9f0dbc2611b42d3b3d328fbc329fac9d",
+  "normalizer_sha256": "18746c6285b4bb93695343b8d7ee002e3f60a8510ea3a8b11aea0bff2829e8bc",
+  "seed": 0
+}
