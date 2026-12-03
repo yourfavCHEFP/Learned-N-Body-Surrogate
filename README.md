@@ -61,10 +61,10 @@ python phase1_report.py --epochs 200 --compare-splits
 
 | Model | Parameters | Test MSE | R² |
 |---|---|---|---|
-| MLP baseline | 20,489 | **8.703e-06** | **0.9999869** |
-| GNN surrogate | 137,731 | 1.200e-05 | 0.9999819 |
+| MLP baseline | 20,489 | **8.687e-06** | **0.9999869** |
+| GNN surrogate | 137,731 | 4.152e-05 | 0.9999373 |
 
-**The MLP baseline wins on every one-step metric**; the GNN's MSE is 37.9% higher. The
+**The MLP baseline wins on every one-step metric**, by a factor of 4.8 on MSE. The
 GNN's previously advertised 37% advantage was an artefact of three compounding defects: a
 baseline checkpoint that predated the normalisation fix, that checkpoint being loaded with
 the *GNN's* normaliser, and a random split that placed every "test" sample within one
@@ -75,15 +75,15 @@ a fair protocol.
 
 | Model | Final mean position error | Max abs(ΔE/E₀) |
 |---|---|---|
-| MLP baseline | **0.0959 AU** | **55.45%** |
-| GNN surrogate | 0.1185 AU | 69.05% |
+| MLP baseline | **0.0839 AU** | **58.83%** |
+| GNN surrogate | 0.3962 AU | 547.34% |
 | REBOUND (ground truth) | 0.00 AU | **4.887e-09%** |
 
-**The GNN does not conserve energy better than the baseline** — it is 25% worse at this
-horizon, and predicts the trajectory 24% worse. Both learned models are about nine orders
-of magnitude off the symplectic reference, whose own drift is machine precision
-(4.9e-09% max over 2.81 yr). Any claim that graph structure preserves physical constraints
-remains unsupported by this evaluation.
+**The GNN does not conserve energy better than the baseline** — it is 9.3× worse at this
+horizon, and predicts the trajectory 4.7× worse. Both learned models are far from the
+symplectic reference, whose own drift is machine precision (4.9e-09% max over 2.81 yr).
+Any claim that graph structure preserves physical constraints remains unsupported by this
+evaluation.
 
 The horizon is 2.81 yr rather than the previously reported 5 yr because it now starts at
 the first held-out sample. The earlier 500-step figures rolled out entirely inside the

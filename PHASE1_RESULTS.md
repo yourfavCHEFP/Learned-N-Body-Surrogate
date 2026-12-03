@@ -53,35 +53,42 @@ normaliser fitted on train, targets by central difference, 200 epochs, seed 0, C
 
 | Metric | MLP baseline | GNN |
 |---|---|---|
-| MSE | **8.703e-06** | 1.200e-05 |
-| MAE | **2.264e-03** | 2.341e-03 |
-| RMSE | **2.950e-03** | 3.464e-03 |
-| max abs err | **1.378e-02** | 1.560e-02 |
-| NRMSE (%) | **0.362** | 0.426 |
-| R² | **0.9999869** | 0.9999819 |
+| MSE | **8.687e-06** | 4.152e-05 |
+| MAE | **2.121e-03** | 3.338e-03 |
+| RMSE | **2.947e-03** | 6.443e-03 |
+| max abs err | **1.585e-02** | 1.542e-01 |
+| NRMSE (%) | **0.362** | 0.792 |
+| R² | **0.9999869** | 0.9999373 |
 
-**The MLP is better on every one-step metric.** The GNN's MSE is 37.9% higher. There is
-no graph-structure advantage on this task once both models share a split, a normaliser
-and a target.
+**The MLP is better on every one-step metric**, by a factor of 4.8 on MSE. There is no
+graph-structure advantage on this task once both models share a split, a normaliser and a
+target.
+
+These figures supersede the ones first recorded in this document. That earlier run seeded
+the RNG only *after* constructing the models, so the GNN's initial weights were an
+arbitrary per-process draw; with seeding fixed (Phase 2) the same protocol gives the GNN
+4.152e-05 instead of 1.200e-05. The conclusion is unchanged and in fact sharper — the
+earlier draw was a favourable one.
 
 ### 2.2 Rollout over the held-out tail — 281 steps (2.81 yr)
 
 | Metric | MLP | GNN |
 |---|---|---|
-| final mean abs dx (AU) | **0.0959** | 0.1185 |
-| time-avg mean abs dx (AU) | **0.0334** | 0.0440 |
-| max mean abs dx (AU) | **0.0959** | 0.1185 |
-| max_t abs(dE/E0) (%) | **55.45** | 69.05 |
-| final abs(dE/E0) (%) | 55.43 | 69.05 |
+| final mean abs dx (AU) | **0.0839** | 0.3962 |
+| time-avg mean abs dx (AU) | **0.0314** | 0.1375 |
+| max mean abs dx (AU) | **0.0839** | 0.3962 |
+| max_t abs(dE/E0) (%) | **58.83** | 547.34 |
+| final abs(dE/E0) (%) | 58.83 | 541.44 |
 | REBOUND reference, max_t abs(dE/E0) (%) | 4.887e-09 | — |
 
 The rollout horizon is 281 steps rather than 500 because it begins at the first held-out
 sample and the trajectory has 280 snapshots left. Shorter, but it is a horizon the models
 never trained on — the previous 500-step rollout ran entirely inside the training set.
 
-**The GNN conserves energy worse than the MLP** (69.05% vs 55.45% max drift) and tracks
-the trajectory worse. The measured REBOUND drift is 4.9e-09%, so both learned models are
-about nine orders of magnitude off the symplectic reference.
+**The GNN conserves energy worse than the MLP** (547.34% vs 58.83% max drift, a factor of
+9.3) and tracks the trajectory 4.7× worse. The measured REBOUND drift is 4.9e-09%, so both
+learned models are many orders of magnitude off the symplectic reference; the GNN is
+simply far further off.
 
 ### 2.3 What the leak was worth
 
@@ -90,14 +97,20 @@ timestep**, 98.3% of test samples within 2 steps):
 
 | | chronological (median gap 460) | random (median gap 1) |
 |---|---|---|
-| MLP one-step MSE | 8.703e-06 | 9.311e-06 |
-| GNN one-step MSE | 1.200e-05 | 1.168e-05 |
+| MLP one-step MSE | 8.687e-06 | 9.311e-06 |
+| GNN one-step MSE | 4.152e-05 | 1.168e-05 |
 
-The one-step score barely moves. That is the finding, not a relief: a "test" score taken
-between neighbouring timesteps was never measuring generalisation, and this smoothly
-sampled single system is easy enough that interpolation and short-horizon extrapolation
-land in the same place. The earlier headline numbers were not inflated *by the leak* —
-they were answering a question nobody should have asked.
+**The leak flattered the GNN by a factor of 3.6 while leaving the MLP essentially
+unchanged.** Under the leaked split the GNN looks 1.26× *worse* than the MLP; under a
+chronological split it is 4.8× worse. A random split over consecutive timesteps rewards a
+model that memorises local state configurations — which is what neighbourhood aggregation
+does — and the baseline, which sees the whole system as one flat vector, gains nothing
+because it already had every body's state.
+
+This is the mechanism behind the original false claim, and it means the split mattered
+more than the earlier phase suggested. It is also why the effect could not be detected by
+looking at the reported score alone: the number was internally consistent, just measured
+against the wrong composition of the held-out set.
 
 ### 2.4 How much the label definition matters
 
@@ -119,9 +132,10 @@ not because the numbers change.
 ## 3. Verdict
 
 The GNN surrogate, as evaluated honestly, **does not outperform a 20k-parameter MLP** on a
-single three-body system. The previously reported advantages (37%, 46,000×, 28× energy)
-were artefacts of three compounding defects: a stale baseline checkpoint, a normaliser
-taken from the wrong model, and a split that measured interpolation.
+single three-body system — it is 4.8× worse on one-step MSE and 9.3× worse on energy
+drift. The previously reported advantages (37%, 46,000×, 28× energy) were artefacts of
+three compounding defects: a stale baseline checkpoint, a normaliser taken from the wrong
+model, and a split that measured interpolation.
 
 What the GNN does have is a permutation-symmetric inductive bias that a 3-body system
 cannot reward. Testing that bias needs more bodies and held-out *systems* — Phase 2 work,
