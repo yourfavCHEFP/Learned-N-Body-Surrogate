@@ -102,11 +102,19 @@ Ratios are of *normalised* MSE, not physical acceleration error. **Conclusion: p
 out-of-distribution generalisation.** This is the one quantitative claim from the original
 README that survives re-measurement, and it is reproduced faithfully.
 
+### Benchmark vs numerical integration
+
+`python scripts/benchmark.py --starts 12 --steps 100` rolls velocity-Verlet, the GNN and
+the MLP out from identical held-out states. Across twelve start states neither learned
+model beats the integrator in any of them — 1.92% and 1.66% RMS position error against
+0.13% — and the two learned models are statistically indistinguishable from each other.
+Full table, confidence intervals and caveats: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
 ### Code health
 
 | Check | Result |
 |---|---|
-| `pytest -q` | **109 passed** |
+| `pytest -q` | **112 passed** |
 | `ruff check .` | **0 findings** |
 | `mypy src` | **0 errors** |
 | Coverage of `src/nbody_surrogate` | **94%** (CI gate: 70%) |
@@ -321,9 +329,11 @@ planned (AUDIT_REPORT F15).
 - **Phase 10 — attention and interpretability.** `attention_model.py` and
   `analyze_attention_patterns.py` exist; results unverified.
 - **Phase 11 — real exoplanet systems.** `scripts/setup_real_systems.py` and
-  `scripts/validate_real_systems.py` provide NASA Exoplanet Archive and JPL Horizons
-  tooling. No real-system trajectory is committed, so no Phase 11 validation result is
-  reproduced here.
+  `scripts/validate_real_systems.py` build and check NASA Exoplanet Archive trajectories.
+  The pipeline is now exercised end to end: TRAPPIST-1 and Kepler-11 regenerate with a
+  recorded `G` and pass an energy-drift threshold. No trained model is evaluated on them,
+  so this is an integration check, not a Phase 11 result. See
+  [docs/PROVENANCE.md](docs/PROVENANCE.md) for what the earlier output was missing.
 - **Phase 12 — cross-system generalisation.** Re-measured above; the conclusion holds.
 
 ---
