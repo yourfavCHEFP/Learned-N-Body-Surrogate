@@ -1,180 +1,163 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Learned N-Body Surrogate</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            padding: 20px;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            background: white;
-            padding: 40px;
-            border-radius: 10px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-        }
-
-        h1 {
-            color: #4a56c9;   /* 6.06:1 on white (WCAG AA) */
-            font-size: 2.5em;
-            margin-bottom: 10px;
-        }
-
-        .tagline {
-            font-size: 1.2em;
-            color: #666;
-            margin-bottom: 30px;
-            font-style: italic;
-        }
-
-        .results-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-            margin: 30px 0;
-        }
-
-        .metric-card {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 8px;
-            border-left: 4px solid #667eea;   /* decoration only: no text contrast requirement */
-        }
-
-        .metric-card h3 {
-            color: #4a56c9;   /* 5.75:1 on the card (WCAG AA) */
-            margin-bottom: 10px;
-        }
-
-        .metric-value {
-            font-size: 2em;
-            font-weight: bold;
-            color: #333;
-        }
-
-        .metric-label {
-            color: #666;
-            font-size: 0.9em;
-        }
-
-        .visualization {
-            margin: 40px 0;
-            text-align: center;
-        }
-
-        .visualization img {
-            max-width: 100%;
-            border-radius: 8px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        }
-
-        .visualization h2 {
-            color: #4a56c9;   /* 6.06:1 on white (WCAG AA) */
-            margin-bottom: 15px;
-        }
-
-        .button {
-            display: inline-block;
-            background: #4a56c9;   /* 6.06:1 with white text (WCAG AA) */
-            color: white;
-            padding: 12px 30px;
-            border-radius: 5px;
-            text-decoration: none;
-            margin: 10px;
-            transition: background 0.3s;
-        }
-
-        .button:hover {
-            background: #3d47ab;
-        }
-
-        .links {
-            text-align: center;
-            margin: 40px 0;
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Learned N-Body Surrogate</title>
+  <meta name="description" content="A measured evaluation of a graph neural network surrogate for gravitational accelerations.">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --fg: #14161a;
+      --muted: #5b6472;
+      --bg: #ffffff;
+      --panel: #f4f6f9;
+      --border: #d8dee7;
+      --accent: #1f5f8b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e7eaf0;
+        --muted: #9aa4b2;
+        --bg: #0f1217;
+        --panel: #161b22;
+        --border: #2a3340;
+        --accent: #79b8e0;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0 auto;
+      padding: 3rem 1.25rem 4rem;
+      max-width: 46rem;
+      background: var(--bg);
+      color: var(--fg);
+      font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 0.4rem; }
+    h2 { font-size: 1.15rem; margin: 2.4rem 0 0.75rem; }
+    p { margin: 0 0 1rem; }
+    .status {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    .lede { color: var(--muted); font-size: 1.05rem; }
+    table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 1rem; }
+    th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+    }
+    pre {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+    }
+    a { color: var(--accent); }
+    .note {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+    }
+    footer { margin-top: 3rem; color: var(--muted); font-size: 0.85rem; }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1>🪐 Learned N-Body Surrogate</h1>
-        <p class="tagline">
-            Graph Neural Networks for Gravitational Dynamics
-        </p>
+  <h1>Learned N-Body Surrogate</h1>
+  <p class="status">research-in-progress — not a validated result</p>
+  <p class="lede">
+    A graph neural network that predicts gravitational accelerations for a small
+    planetary system, the REBOUND pipeline that generates its data, and the rollout
+    machinery used to evaluate it — including the evaluation that says the network
+    does not beat a plain baseline.
+  </p>
 
-        <p style="margin-bottom: 30px;">
-            A scientific machine learning project studying whether Graph Neural Networks
-            can learn gravitational N-body dynamics. <strong>Research in progress:</strong>
-            as measured on 2026-12-03, the GNN does <em>not</em> outperform a properly
-            trained MLP baseline over long-horizon rollouts, and neither model approaches
-            the energy conservation of the symplectic reference. See the
-            <a href="https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate/blob/main/AUDIT_REPORT.md">audit report</a>
-            for the full analysis.
-        </p>
+  <h2>What this is</h2>
+  <p>
+    A worked example of the full pipeline for learned N-body dynamics: a symplectic
+    integrator, a graph dataset built from its output, an MLP baseline, a GNN, and
+    autoregressive rollout with energy tracking. The repository is deliberately
+    honest about what that pipeline shows.
+  </p>
+  <p>
+    It is <strong>not</strong> evidence that a graph network beats a conventional
+    baseline. On a single three-body system, under a chronological split with a
+    train-only normaliser, the 20k-parameter MLP outperforms the 138k-parameter GNN
+    on every one-step metric and conserves energy better over rollout.
+  </p>
 
-        <div class="results-grid">
-            <div class="metric-card">
-                <h3>GNN Test MSE</h3>
-                <div class="metric-value">1.06×10⁻⁵</div>
-                <div class="metric-label">One-step, normalised units</div>
-            </div>
+  <h2>Measured results</h2>
+  <p>
+    One-step acceleration prediction on the held-out tail of the trajectory,
+    normalised space. Lower is better except R².
+  </p>
+  <table>
+    <thead>
+      <tr><th>Model</th><th class="num">Parameters</th><th class="num">Test MSE</th><th class="num">R²</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>MLP baseline</td><td class="num">20,489</td><td class="num"><strong>8.687e-06</strong></td><td class="num"><strong>0.9999869</strong></td></tr>
+      <tr><td>GNN surrogate</td><td class="num">137,731</td><td class="num">4.152e-05</td><td class="num">0.9999373</td></tr>
+    </tbody>
+  </table>
 
-            <div class="metric-card">
-                <h3>MLP Test MSE</h3>
-                <div class="metric-value">1.37×10⁻⁵</div>
-                <div class="metric-label">Retrained baseline (22.6% gap)</div>
-            </div>
+  <table>
+    <thead>
+      <tr><th>Rollout, 281 steps (2.81 yr)</th><th class="num">Final mean |Δx|</th><th class="num">max<sub>t</sub> |ΔE/E₀|</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>MLP baseline</td><td class="num"><strong>0.0839 AU</strong></td><td class="num"><strong>58.83%</strong></td></tr>
+      <tr><td>GNN surrogate</td><td class="num">0.3962 AU</td><td class="num">547.34%</td></tr>
+      <tr><td>REBOUND reference</td><td class="num">0.00 AU</td><td class="num">4.887e-09%</td></tr>
+    </tbody>
+  </table>
 
-            <div class="metric-card">
-                <h3>Model Size</h3>
-                <div class="metric-value">138K</div>
-                <div class="metric-label">Parameters (GNN)</div>
-            </div>
-        </div>
+  <div class="note">
+    <p style="margin:0">
+      The earlier published advantages — 37% on MSE, 46,000× on long-horizon error,
+      28× on energy conservation — were artefacts of a stale baseline checkpoint, a
+      normaliser taken from the wrong model, and a random split that placed every
+      test sample within one timestep of a training sample. They are withdrawn.
+    </p>
+  </div>
 
-        <div class="visualization">
-            <h2>Training Convergence</h2>
-            <img src="../checkpoints/gnn/training_curves.png" alt="Training Curves">
-        </div>
+  <h2>Reproduce these numbers</h2>
+  <pre><code>git clone https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate.git
+cd Learned-N-Body-Surrogate
+pip install -e ".[dev]"
+make reproduce</code></pre>
+  <p>
+    <code>make reproduce</code> runs the report twice, compares the two JSON outputs
+    byte for byte, and writes <code>results/phase1_metrics.json</code> — the file
+    every number on this page comes from.
+  </p>
 
-        <div class="visualization">
-            <h2>One-Step Evaluation</h2>
-            <img src="../checkpoints/evaluation_one_step.png" alt="One-Step Evaluation">
-        </div>
+  <h2>Read more</h2>
+  <ul>
+    <li><a href="https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate/blob/main/README.md">README</a> — install, architecture, limitations</li>
+    <li><a href="https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate/blob/main/PHASE1_RESULTS.md">PHASE1_RESULTS.md</a> — full protocol and discussion</li>
+    <li><a href="https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate/blob/main/AUDIT_REPORT.md">AUDIT_REPORT.md</a> — the audit that produced these changes</li>
+  </ul>
 
-        <div class="visualization">
-            <h2>500-Step Rollout Comparison</h2>
-            <img src="../checkpoints/rollout_comparison.png" alt="Rollout Comparison">
-        </div>
+  <h2>Cite</h2>
+  <pre><code>@software{learned_nbody_surrogate,
+  author = {Oladosu, Olumide},
+  title  = {Learned N-Body Surrogate},
+  year   = {2026},
+  url    = {https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate}
+}</code></pre>
 
-        <div class="links">
-            <a href="https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate" class="button">
-                View on GitHub
-            </a>
-            <a href="../RESULTS.md" class="button">
-                Detailed Results
-            </a>
-        </div>
-
-        <hr style="margin: 40px 0; border: none; border-top: 1px solid #ddd;">
-
-        <p style="text-align: center; color: #666;">
-            Built with PyTorch, PyTorch Geometric, and REBOUND<br>
-            © 2026 | MIT License
-        </p>
-    </div>
+  <footer>
+    MIT licensed. Numbers measured 2026-12-03 on CPU, seed 0, 200 epochs.
+  </footer>
 </body>
 </html>
