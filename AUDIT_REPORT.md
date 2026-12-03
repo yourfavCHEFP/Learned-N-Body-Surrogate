@@ -12,6 +12,25 @@
 > resolvable with `git show 99081dd:README.md`. The same applies to `RESULTS.md` and
 > `.github/workflows/cml.yaml`, both of which were also rewritten in Phase 0.
 
+> **Remediation status (added 2026-12-03, on completion of Phase 4).**
+> All five phases in §3 have landed on `main`; nothing in §3 remains outstanding.
+>
+> | Phase | Scope | Landed as | Status |
+> | --- | --- | --- | --- |
+> | 0 | Make the claims match the code | PR #1 | merged |
+> | 1–2 | Scientific validity, reproducibility | PR #2 | merged |
+> | 3 | Code quality and physics tests | PR #3 | merged |
+> | 4 | Documentation and packaging | PR #4 | merged |
+>
+> Phase 3 removed six modules that had no importers, added 104 tests (109 in total,
+> 93.8% coverage against a 70% gate) and made `ruff` and `mypy` blocking in CI instead
+> of `continue-on-error`. Phase 4 rewrote `docs/index.html` against the measured
+> results and added `CITATION.cff`, `CONTRIBUTING.md`, `CHANGELOG.md` and a PEP 561
+> `py.typed` marker.
+>
+> Of the §4 open questions, **Q2, Q5, Q6 and Q7 are closed** by the remediation above.
+> **Q1, Q3, Q4 and Q8 remain open** — each concerns the provenance of an earlier run
+> rather than anything in the current tree, so they cannot be settled by reading code.
 
 ---
 
