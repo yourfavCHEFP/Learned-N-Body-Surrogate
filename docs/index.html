@@ -29,7 +29,7 @@
         }
 
         h1 {
-            color: #667eea;
+            color: #4a56c9;   /* 6.06:1 on white (WCAG AA) */
             font-size: 2.5em;
             margin-bottom: 10px;
         }
@@ -52,11 +52,11 @@
             background: #f8f9fa;
             padding: 20px;
             border-radius: 8px;
-            border-left: 4px solid #667eea;
+            border-left: 4px solid #667eea;   /* decoration only: no text contrast requirement */
         }
 
         .metric-card h3 {
-            color: #667eea;
+            color: #4a56c9;   /* 5.75:1 on the card (WCAG AA) */
             margin-bottom: 10px;
         }
 
@@ -83,13 +83,13 @@
         }
 
         .visualization h2 {
-            color: #667eea;
+            color: #4a56c9;   /* 6.06:1 on white (WCAG AA) */
             margin-bottom: 15px;
         }
 
         .button {
             display: inline-block;
-            background: #667eea;
+            background: #4a56c9;   /* 6.06:1 with white text (WCAG AA) */
             color: white;
             padding: 12px 30px;
             border-radius: 5px;
@@ -99,7 +99,7 @@
         }
 
         .button:hover {
-            background: #5568d3;
+            background: #3d47ab;
         }
 
         .links {
@@ -116,22 +116,26 @@
         </p>
 
         <p style="margin-bottom: 30px;">
-            A scientific machine learning project demonstrating that Graph Neural Networks
-            can learn gravitational N-body dynamics with <strong>37% better accuracy</strong>
-            and <strong>28× better energy conservation</strong> than MLP baselines.
+            A scientific machine learning project studying whether Graph Neural Networks
+            can learn gravitational N-body dynamics. <strong>Research in progress:</strong>
+            as measured on 2026-12-03, the GNN does <em>not</em> outperform a properly
+            trained MLP baseline over long-horizon rollouts, and neither model approaches
+            the energy conservation of the symplectic reference. See the
+            <a href="https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate/blob/main/AUDIT_REPORT.md">audit report</a>
+            for the full analysis.
         </p>
 
         <div class="results-grid">
             <div class="metric-card">
                 <h3>GNN Test MSE</h3>
-                <div class="metric-value">4.45×10⁻⁶</div>
-                <div class="metric-label">37% better than MLP</div>
+                <div class="metric-value">1.06×10⁻⁵</div>
+                <div class="metric-label">One-step, normalised units</div>
             </div>
 
             <div class="metric-card">
-                <h3>Energy Conservation</h3>
-                <div class="metric-value">28×</div>
-                <div class="metric-label">Better than MLP baseline</div>
+                <h3>MLP Test MSE</h3>
+                <div class="metric-value">1.37×10⁻⁵</div>
+                <div class="metric-label">Retrained baseline (22.6% gap)</div>
             </div>
 
             <div class="metric-card">
@@ -154,16 +158,6 @@
         <div class="visualization">
             <h2>500-Step Rollout Comparison</h2>
             <img src="../checkpoints/rollout_comparison.png" alt="Rollout Comparison">
-        </div>
-
-        <div class="visualization">
-            <h2>3D Orbital Trajectories</h2>
-            <img src="../checkpoints/trajectory_3d_comparison.png" alt="3D Trajectories">
-        </div>
-
-        <div class="visualization">
-            <h2>Animated Rollout</h2>
-            <img src="../checkpoints/rollout_animation.gif" alt="Animation">
         </div>
 
         <div class="links">
