@@ -6,9 +6,9 @@
 # `Validated System Loss Score: **0.03142**`, and published that as a pull
 # request comment. No claim in this repository is derived from that output.
 #
-# `ruff` and `mypy` are advisory (continue-on-error) for now because the
-# existing tree has 44 ruff findings and 12 mypy errors. Phase 3 of
-# AUDIT_REPORT.md fixes those, after which these two steps become gating.
+# `ruff` and `mypy` gate this workflow as of Phase 3, which cleared the 44 ruff
+# findings and 12 mypy errors the audit recorded. The test suite is also gated
+# on coverage; the threshold lives in pyproject.toml ([tool.coverage.report]).
 #
 # The filename is kept as cml.yaml to avoid a delete/rename in the same change;
 # it no longer uses CML. Rename it to ci.yml when convenient.
@@ -78,13 +78,11 @@ jobs:
           nbody-report --epochs 1 --out /tmp/rep_b.json > /dev/null
           cmp /tmp/rep_a.json /tmp/rep_b.json && echo "deterministic: OK"
 
-      - name: Run the test suite
-        run: python -m pytest -q
+      - name: Run the test suite with the coverage gate
+        run: python -m pytest -q --cov=src --cov-report=term-missing
 
-      - name: Lint (advisory until Phase 3)
-        continue-on-error: true
+      - name: Lint
         run: ruff check .
 
-      - name: Type-check (advisory until Phase 3)
-        continue-on-error: true
+      - name: Type-check
         run: mypy src

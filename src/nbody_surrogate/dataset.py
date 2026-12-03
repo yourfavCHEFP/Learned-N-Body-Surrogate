@@ -33,7 +33,7 @@ try:
     _HAS_TORCH = True
 except ImportError:  # pragma: no cover - exercised only in torch-free envs
     torch = None  # type: ignore[assignment]
-    Data = None  # type: ignore[assignment,misc]
+    Data = None
     _HAS_TORCH = False
 
 
@@ -143,7 +143,7 @@ class Normalizer:
         )
 
     @classmethod
-    def load(cls, path: str | Path) -> "Normalizer":
+    def load(cls, path: str | Path) -> Normalizer:
         with np.load(path) as d:
             return cls(
                 mass_mean=float(d["mass_mean"]),
@@ -157,8 +157,8 @@ class Normalizer:
             )
 
     def denormalize_acc(
-        self, norm_acc: "torch.Tensor | np.ndarray",
-    ) -> "torch.Tensor | np.ndarray":
+        self, norm_acc: torch.Tensor | np.ndarray,
+    ) -> torch.Tensor | np.ndarray:
         """Map a model's normalized-acceleration output back to physical units.
         ALWAYS call this on model output before using it for physics
         integration (e.g. in an autoregressive rollout) -- the model's raw
@@ -298,9 +298,9 @@ def _complete_graph_edges(n_bodies: int):
 
 def trajectory_to_graphs(
     trajectory: Trajectory,
-    normalizer: "Normalizer | None" = None,
+    normalizer: Normalizer | None = None,
     label_source: str = "analytic",
-) -> "list[Data]":
+) -> list[Data]:
     """
     Convert consecutive trajectory snapshots into one-step graph samples.
 

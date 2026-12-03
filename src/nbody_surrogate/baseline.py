@@ -27,7 +27,7 @@ class MLPBaseline(nn.Module):
         super().__init__()
 
         # Build a list of layers for the MLP
-        layers = []
+        layers: list[nn.Module] = []
 
         # First layer: input → hidden
         layers.append(nn.Linear(input_dim, hidden_dim))

@@ -251,6 +251,11 @@ omit = [
 
 [tool.coverage.report]
 
+# Phase 3 gate: the package is covered by tests, and CI fails if that slips.
+# Current measured coverage is ~94%; the threshold leaves room for a test to
+# be temporarily disabled without blocking an unrelated change.
+fail_under = 70
+
 exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",

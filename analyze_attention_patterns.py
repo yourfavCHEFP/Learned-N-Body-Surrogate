@@ -11,11 +11,11 @@ import torch
 
 from nbody_surrogate.attention_model import AttentionGNNSurrogate
 from nbody_surrogate.dataset import (
+    Normalizer,
     load_trajectory,
     trajectory_to_graphs,
-    compute_gravitational_accelerations,
-    Normalizer,
 )
+
 
 def analyze():
     device = torch.device("cpu")
