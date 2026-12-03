@@ -13,6 +13,7 @@ from torch.optim import Adam
 from nbody_surrogate.dataset import load_trajectory
 from nbody_surrogate.hamiltonian_model import HamiltonianNN
 
+
 def prepare_hnn_data(positions, velocities, masses):
     """
     Convert trajectory data to (q, p, m) format for HNN.

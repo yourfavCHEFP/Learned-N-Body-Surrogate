@@ -46,8 +46,8 @@ report:  ## Full Phase 1 protocol; writes $(METRICS)
 # Quality gates
 # ---------------------------------------------------------------------------
 
-test:  ## Run the test suite
-	$(PY) -m pytest -q
+test:  ## Run the test suite with the coverage gate
+	$(PY) -m pytest -q --cov=src --cov-report=term-missing
 
 lint:  ## Lint
 	ruff check .

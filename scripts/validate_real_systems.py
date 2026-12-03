@@ -20,7 +20,6 @@ def validate_file(npz_file: Path):
     velocities = data["velocities"]
     masses = data["masses"]
     times = data["times"]
-    names = data["names"]
 
     n_steps, n_bodies, _ = positions.shape
     print(f"Bodies: {n_bodies} | Duration: {times[-1]:.1f} years | Steps: {n_steps}")

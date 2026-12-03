@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from rollout import compute_energy, rollout_trajectory
 
 from nbody_surrogate.baseline import MLPBaseline
 from nbody_surrogate.dataset import load_trajectory, trajectory_to_graphs
@@ -49,7 +50,6 @@ from nbody_surrogate.training import (
     train_gnn,
     train_mlp,
 )
-from rollout import compute_energy, rollout_trajectory
 
 # Absolute paths resolved from the package, so the report runs from any
 # directory rather than only from the repository root (nbody_surrogate.paths).
@@ -116,10 +116,10 @@ def _rollout_and_score(
     pos_err = np.linalg.norm(pred_pos - true_pos, axis=2).mean(axis=1)
 
     energies = np.array(
-        [compute_energy(p, v, masses, G) for p, v in zip(pred_pos, pred_vel)]
+        [compute_energy(p, v, masses, G) for p, v in zip(pred_pos, pred_vel, strict=True)]
     )
     true_energies = np.array(
-        [compute_energy(p, v, masses, G) for p, v in zip(true_pos, true_vel)]
+        [compute_energy(p, v, masses, G) for p, v in zip(true_pos, true_vel, strict=True)]
     )
 
     return {
