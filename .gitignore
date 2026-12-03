@@ -125,6 +125,14 @@ runs/
 outputs/
 results/
 
+# ...but Phase 1 result evidence is small, human-readable and needs to be
+# traceable from a clean clone: the metrics JSON is the record of a run, so it
+# is tracked even though the rest of results/ is not.
+!results/
+results/*
+!results/*.json
+!results/*.md
+
 # Temporary experiment files
 tmp/
 temp/
@@ -156,6 +164,19 @@ temp/
 checkpoints/
 models/
 saved_models/
+
+# Model weights stay out of git, but the feature-scaling normaliser and the
+# provenance metadata MUST be tracked: a checkpoint without its normaliser is
+# exactly the defect that invalidated the original GNN-vs-MLP comparison.
+!checkpoints/
+checkpoints/*
+!checkpoints/*/
+!checkpoints/*/normalizer.npz
+!checkpoints/*/*.meta.json
+
+# Plots and weights are outputs, never provenance.
+checkpoints/**/*.png
+checkpoints/**/*.pt
 
 
 # ------------------------------------------------------------
@@ -400,3 +421,8 @@ notebooks/tmp/
 # Personal notes
 personal_notes/
 scratch/
+
+# Last-match-wins: *.npz is ignored above, so re-include the feature-scaling
+# normalisers. A checkpoint without its normaliser is the exact defect that
+# invalidated the original GNN-vs-MLP comparison, so these must be tracked.
+!checkpoints/*/normalizer.npz
