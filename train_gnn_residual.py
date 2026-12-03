@@ -11,12 +11,13 @@ from torch.optim import Adam
 from torch_geometric.loader import DataLoader
 
 from nbody_surrogate.dataset import (
+    Normalizer,
+    compute_gravitational_accelerations,
     load_trajectory,
     trajectory_to_graphs,
-    compute_gravitational_accelerations,
-    Normalizer,
 )
 from nbody_surrogate.residual_model import ResidualGNNSurrogate
+
 
 def train():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

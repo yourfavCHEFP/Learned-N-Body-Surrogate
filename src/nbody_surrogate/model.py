@@ -23,7 +23,7 @@ def build_mlp(
     Returns:
         Sequential MLP module
     """
-    layers = []
+    layers: list[nn.Module] = []
 
     # First layer: input → hidden
     layers.append(nn.Linear(input_dim, hidden_dim))

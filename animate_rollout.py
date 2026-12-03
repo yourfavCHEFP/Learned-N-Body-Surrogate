@@ -63,7 +63,7 @@ def create_animation(
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6))
 
     # Set up axes
-    for ax, title in zip([ax1, ax2], ["REBOUND (Ground Truth)", "GNN Surrogate"]):
+    for ax, title in zip([ax1, ax2], ["REBOUND (Ground Truth)", "GNN Surrogate"], strict=True):
         ax.set_xlim(-6, 6)
         ax.set_ylim(-6, 6)
         ax.set_xlabel("X Position (AU)", fontsize=11)
@@ -78,7 +78,7 @@ def create_animation(
     reb_scatters = []
     gnn_scatters = []
 
-    for i, (name, color, size) in enumerate(zip(body_names, colors, sizes)):
+    for name, color, size in zip(body_names, colors, sizes, strict=True):
         # REBOUND bodies
         reb_scatter = ax1.scatter(
             [],

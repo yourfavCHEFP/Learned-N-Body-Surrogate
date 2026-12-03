@@ -313,14 +313,14 @@ def plot_rollout_comparison(
     output_path: Path,
 ) -> None:
     """Generate comprehensive 6-panel rollout diagnostic plot."""
-    fig = plt.figure(figsize=(18, 12))
+    plt.figure(figsize=(18, 12))
 
     body_names = ["Star", "Planet 1 (Inner)", "Planet 2 (Outer)"]
     colors = ["gold", "dodgerblue", "orangered"]
 
     # Panel 1: XY Orbital Trajectories (GNN)
     ax1 = plt.subplot(2, 3, 1)
-    for i, (name, color) in enumerate(zip(body_names, colors)):
+    for i, (name, color) in enumerate(zip(body_names, colors, strict=True)):
         ax1.plot(
             true_positions[:, i, 0],
             true_positions[:, i, 1],
@@ -407,7 +407,7 @@ def plot_rollout_comparison(
 
     # Panel 4: Per-Body Position Error (GNN)
     ax4 = plt.subplot(2, 3, 4)
-    for i, (name, color) in enumerate(zip(body_names, colors)):
+    for i, (name, color) in enumerate(zip(body_names, colors, strict=True)):
         body_error = np.linalg.norm(
             gnn_positions[:, i, :] - true_positions[:, i, :], axis=1
         )
@@ -422,7 +422,7 @@ def plot_rollout_comparison(
 
     # Panel 5: XY Trajectories (MLP)
     ax5 = plt.subplot(2, 3, 5)
-    for i, (name, color) in enumerate(zip(body_names, colors)):
+    for i, (name, color) in enumerate(zip(body_names, colors, strict=True)):
         ax5.plot(
             true_positions[:, i, 0],
             true_positions[:, i, 1],
@@ -465,7 +465,7 @@ def plot_rollout_comparison(
 
     # Panel 6: Per-Body Position Error (MLP)
     ax6 = plt.subplot(2, 3, 6)
-    for i, (name, color) in enumerate(zip(body_names, colors)):
+    for i, (name, color) in enumerate(zip(body_names, colors, strict=True)):
         body_error = np.linalg.norm(
             mlp_positions[:, i, :] - true_positions[:, i, :], axis=1
         )

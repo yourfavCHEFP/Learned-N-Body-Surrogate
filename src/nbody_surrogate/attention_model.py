@@ -5,12 +5,12 @@ Graph Attention Network (GAT) surrogate for gravitational N-body dynamics.
 Computes learnable edge attention weights representing pairwise interaction strengths.
 """
 
-from typing import Optional
 
 import torch
 import torch.nn as nn
 from torch_geometric.nn import MessagePassing
 from torch_geometric.utils import softmax
+
 
 class AttentionInteractionLayer(MessagePassing):
     """
@@ -44,7 +44,7 @@ class AttentionInteractionLayer(MessagePassing):
             nn.Linear(hidden_dim, node_dim),
         )
 
-        self.last_attention_weights = None
+        self.last_attention_weights: torch.Tensor | None = None
 
     def forward(
         self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor
@@ -64,8 +64,8 @@ class AttentionInteractionLayer(MessagePassing):
         x_j: torch.Tensor,
         edge_attr: torch.Tensor,
         index: torch.Tensor,
-        ptr: Optional[torch.Tensor],
-        size_i: Optional[int],
+        ptr=None,  # unannotated on purpose: torch_geometric 2.6 introspects
+        size_i=None,  # message()'s signature and cannot resolve `X | None`
     ) -> torch.Tensor:
         # Concatenate node states and edge attributes: [E, 2*node_dim + edge_dim]
         pair_feat = torch.cat([x_i, x_j, edge_attr], dim=-1)
@@ -133,4 +133,11 @@ class AttentionGNNSurrogate(nn.Module):
         Runs a forward pass and returns the attention weights from the first layer.
         """
         _ = self.forward(data)
-        return self.layers[0].last_attention_weights.squeeze(-1)
+        layer = self.layers[0]
+        assert isinstance(layer, AttentionInteractionLayer)
+        weights = layer.last_attention_weights
+        if weights is None:
+            raise RuntimeError(
+                "attention weights are only populated by a forward pass"
+            )
+        return weights.squeeze(-1)

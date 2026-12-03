@@ -19,6 +19,19 @@ from .sim import milestone_system, run_simulation
 
 __version__ = "0.1.0"
 
+# Re-exported names. Listing them explicitly keeps the eager imports above
+# from reading as dead code to linters; PEP 562's module `__getattr__` below
+# still serves the lazy attributes on attribute access.
+__all__ = [
+    "Normalizer",
+    "compute_gravitational_accelerations",
+    "load_trajectory",
+    "trajectory_to_graphs",
+    "milestone_system",
+    "run_simulation",
+    "__version__",
+]
+
 _LAZY_ATTRS = {
     "AttentionGNNSurrogate": ".attention_model",
     "MLPBaseline": ".baseline",

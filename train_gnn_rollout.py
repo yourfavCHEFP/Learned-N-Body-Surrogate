@@ -40,10 +40,10 @@ from torch_geometric.data import Data
 
 from nbody_surrogate.dataset import (
     Normalizer,
+    _complete_graph_edges,
     compute_gravitational_accelerations,
     load_trajectory,
     trajectory_to_graphs,
-    _complete_graph_edges,
 )
 from nbody_surrogate.model import GNNSurrogate
 
@@ -84,7 +84,8 @@ class TorchRolloutHelper:
         self.n_bodies = len(masses)
         self.masses_np = masses
 
-        f = lambda a: torch.tensor(a, dtype=torch.float32, device=device)
+        def f(a):
+            return torch.tensor(a, dtype=torch.float32, device=device)
         self.mass_mean, self.mass_std = float(normalizer.mass_mean), float(normalizer.mass_std)
         self.pos_mean, self.pos_std = f(normalizer.pos_mean), f(normalizer.pos_std)
         self.vel_mean, self.vel_std = f(normalizer.vel_mean), f(normalizer.vel_std)
