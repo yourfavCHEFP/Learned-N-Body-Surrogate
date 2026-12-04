@@ -415,6 +415,64 @@ Phase 14 conclusion — the architecture reaches the right answer on a constant 
 and cannot do better than the offline estimator — stands, and now has a mechanism
 attached to it.
 
+## Does giving the exponent a route fix it? (Phase 16)
+
+Phase 15 concluded the collapse was structural: `delta_head` saw only a mean-pooled
+embedding, and that embedding carried no state. The obvious test of that conclusion
+is to hand the head a route that does carry state — the raw node features and the
+node encoder's output, prepended to the message-passed embedding
+(`PowerLawSurrogate(head_skip=True)`), with the kernel, loss, split, seed, starts
+and horizon unchanged.
+
+`scripts/varying_exponent.py` now reports the inferred exponent over the held-out
+states **and** over the training states separately. The split matters: Phase 15
+reported only the held-out block, so a model that tracks in-sample and extrapolates
+badly was indistinguishable from one that emits a constant.
+
+### Ramp, `0.02 → 0.18`, milestone system, 60 epochs
+
+| Arm | Rollout error | In-sample δ error | In-sample sd (target `3.31e-02`) | Held-out δ error | Held-out sd (target `6.60e-03`) |
+|---|---|---|---|---|---|
+| Newtonian prior | `1.0736%` | — | — | — | — |
+| Fitted scalar (one number) | `0.6082%` | — | — | — | — |
+| Plain wiring (Phases 14–15) | `0.5652%` | `2.88e-02` | `2.23e-06` | `9.56e-02` | `8.01e-07` |
+| **Skip, jointly trained** | `0.8091%` | `3.28e-02` | `2.16e-02` | `1.32e-01` | `9.47e-03` |
+| **Skip, backbone frozen** | `0.8867%` | `3.61e-02` | `2.91e-02` | `1.43e-01` | `4.42e-03` |
+
+### Per-body, equal-mass figure-eight, truth `[0.06, 0.03, 0.0]`, node mode
+
+| Arm | In-sample sd (target `2.45e-02`) | Held-out sd |
+|---|---|---|
+| Phase 15 (plain wiring) | `1.81e-05` | `1.81e-05` |
+| Skip | `2.57e-03` | `1.40e-03` |
+
+### The honest reading
+
+The skip does exactly what it was meant to do to the *variance*: the exponent stops
+being a constant and starts moving with the state — four orders of magnitude more
+spread in-sample on the ramp, two orders brighter in node mode. Phase 15's
+"no state-dependent route" claim is therefore too strong as written: the route was
+absent, and supplying it is enough to make the head vary.
+
+It is not enough to make the head *right*. In-sample tracking error does not improve
+(`3.28e-02` against `2.88e-02`), held-out error roughly doubles (`1.32e-01` against
+`9.56e-02`), and the rollout metric that this repository actually publishes gets
+worse (`0.81%` against `0.57%`, still ahead of the fitted scalar but no longer by
+much). Freezing the backbone — so the head trains alone on the same acceleration
+loss, with the true exponent never shown to it — raises the spread further and does
+not lower the error.
+
+So the blocker is not routing alone. With a route present the head finds *a*
+state-dependent exponent field, but not the true one: the objective is satisfied by a
+field that is close on each state's accelerations without following the ramp. That
+narrows Phase 15's mechanism from "the model cannot express it" to "the model can
+express it and the training does not select the true field", which is a different
+problem — a conditioning or identifiability problem in the loss.
+
+This is why `head_skip` is off by default: it is a diagnostic arm, and on the
+published rollout metric it is a regression. Enabling it is a one-argument change,
+recorded here rather than adopted silently.
+
 ## Caveats
 
 - One trajectory, one system (the synthetic milestone system). These are not results

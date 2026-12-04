@@ -100,6 +100,7 @@ class PowerLawSurrogate(nn.Module):
         delta_init: float | torch.Tensor = 0.0,
         delta_span: float = 0.25,
         delta_mode: str = "graph",
+        head_skip: bool = False,
     ):
         super().__init__()
         if delta_mode not in DELTA_MODES:
@@ -131,8 +132,22 @@ class PowerLawSurrogate(nn.Module):
         # type checker as a tensor and zeroing it through the container fails
         # ``mypy`` on the CI pin (1.13–1.19) even though the code is correct.
         self.delta_out = nn.Linear(hidden_dim, 1)
+        # With ``head_skip`` the head reads the raw node features, the encoder's
+        # output and the message-passed one, instead of the last alone. Phase 15
+        # measured that message passing compresses the state away -- across a
+        # whole trajectory the pooled embedding moved by 1.09e-04 against a row
+        # norm of 0.577 -- so a head wired to it alone emits a constant.
+        #
+        # It is off by default because Phase 16 measured what it buys: the ramp
+        # is tracked in-sample (sd 2.2e-02 against a 3.3e-02 target) but not on
+        # held-out states, and the held-out rollout is slightly worse, so turning
+        # it on by default would be a regression for anyone who just wants the
+        # Phase 14 model. ``BENCHMARK.md`` records both arms.
+        self.head_skip = bool(head_skip)
+        self.node_input_dim = int(node_input_dim)
+        self.hidden_dim = int(hidden_dim)
         self.delta_head = nn.Sequential(
-            build_mlp(hidden_dim, hidden_dim, hidden_dim, num_layers=2),
+            build_mlp(self.head_input_dim(), hidden_dim, hidden_dim, num_layers=2),
             self.delta_out,
         )
         # A head that starts at exactly zero raw output starts at ``delta_init``
@@ -214,11 +229,27 @@ class PowerLawSurrogate(nn.Module):
         )
         return (physical - self.acc_mean) / self.acc_std
 
+    def head_input_dim(self) -> int:
+        """Width the exponent head expects, given ``head_skip``."""
+        if self.head_skip:
+            return self.node_input_dim + self.hidden_dim + self.hidden_dim
+        return self.hidden_dim
+
     def _node_embeddings(self, data: Data) -> torch.Tensor:
-        x = self.node_encoder(data.x)
+        """Per-node features for the exponent head.
+
+        Plain wiring returns the message-passed embedding alone, which is the
+        Phase 13-15 model. With ``head_skip`` the raw input and the encoder's
+        output are prepended, so the exponent gets a route to the state that does
+        not depend on message passing having preserved it.
+        """
+        encoded = self.node_encoder(data.x)
+        x = encoded
         edge_attr = self.edge_encoder(data.edge_attr)
         for mp_layer in self.mp_layers:
             x = mp_layer(x, data.edge_index, edge_attr)
+        if self.head_skip:
+            return torch.cat([data.x, encoded, x], dim=-1)
         return x
 
     def _bounded(self, raw: torch.Tensor) -> torch.Tensor:

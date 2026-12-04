@@ -147,6 +147,10 @@ results/*
 !results/phase15/
 !results/phase15/*.json
 
+# Phase 16: the same measurement with the exponent head re-plumbed.
+!results/phase16/
+!results/phase16/*.json
+
 # Temporary experiment files
 tmp/
 temp/
