@@ -38,13 +38,23 @@
 >    replaced it, so F22 stayed half-fixed: one dependency definition, still only lower
 >    bounds. Now closed by a committed `uv.lock` (`uv lock`, resolved from
 >    `pyproject.toml` alone).
-> 2. *Phase 1 — dataset scope.* The ≥50 varied systems split **by system** were never
->    generated. `data/simulated/` still holds the single milestone trajectory plus five
->    cross-system test files, so cross-system generalisation is measured on those five
->    rather than on a generated distribution, and it is reported under the old protocol.
->    This is carried openly as limitation 4 of `README.md` rather than claimed as
->    remediated; generating the set would change the Phase 1 headline numbers and
->    belongs in its own phase.
+> 2. *Phase 1 — dataset scope.* **Closed by Phase 17.** `scripts/generalisation_systems.py`
+>    generates 50 systems from a seeded distribution (2–4 planets, masses log-uniform in
+>    `1e-6`–`1e-3` Msun, axes 0.4–5.5 AU, `e` ≤ 0.4), splits **by system** into 30 train /
+>    8 validation / 12 held out, and evaluates on the Phase 1 protocol: the normaliser is
+>    fitted on training systems only, rollouts use the shared kick-drift-kick integrator,
+>    and the Newtonian prior is scored identically.
+>
+>    The result is a negative one, and it is the one this audit predicted: neither the GNN
+>    nor the MLP beats the prior on any of the 12 held-out systems (rollout at 0.6 yr
+>    `1.4e-01` / `7.8e-02` against `1.7e-03`), and the plain MLP outperforms the GNN on
+>    both metrics at both training budgets. `README.md` limitation 4 now carries those
+>    numbers instead of the old five-system protocol. Table and caveats in
+>    `docs/BENCHMARK.md`, Phase 17; raw runs in `results/phase17/`.
+>
+>    The Phase 1 headline numbers do **not** change: the milestone-system results are a
+>    separate measurement and this phase adds a held-out-system measurement beside them
+>    rather than replacing them.
 >
 > Of the §4 open questions, **Q2, Q5, Q6 and Q7 are closed** by the remediation above.
 > **Q1, Q3, Q4 and Q8 remain open** — each concerns the provenance of an earlier run
