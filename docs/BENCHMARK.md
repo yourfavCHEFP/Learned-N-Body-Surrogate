@@ -153,24 +153,40 @@ per run, same 12 held-out starts. Raw numbers in `results/phase12/*.json`.
 | 0 | geometry+pair | 0 | 1.1e-05 | 0.0000% | 3.86% | 2.80% | 0/12 |
 | 0.01 | geometry | 2.1e-07 | 7.0e-05 | 0.108% | 1.11% | 1.20% | 0/12 |
 | 0.01 | geometry+pair | 2.1e-07 | 5.8e-05 | 0.108% | 3.67% | 2.56% | 0/12 |
+| 0.02 | geometry | 7.6e-07 | 2.6e-04 | 0.199% | 3.64% | 1.80% | 0/12 |
+| 0.02 | geometry+pair | 7.6e-07 | 2.8e-04 | 0.199% | 3.02% | 2.46% | 0/12 |
+| 0.03 | geometry | 1.6e-06 | 5.1e-04 | 0.285% | 2.24% | 1.79% | 0/12 |
+| 0.03 | geometry+pair | 1.6e-06 | 6.5e-04 | 0.285% | 3.95% | 3.15% | 0/12 |
 | 0.05 | geometry | 4.4e-06 | 1.6e-03 | 0.489% | 13.4% | 4.89% | 0/12 |
 | 0.05 | geometry+pair | 4.4e-06 | 1.9e-03 | 0.489% | 2.32% | 1.50% | 0/12 |
+| 0.07 | geometry | 1.1e-05 | 2.1e-03 | 0.834% | 5.00% | 4.03% | 0/12 |
+| 0.07 | geometry+pair | 1.1e-05 | 2.7e-03 | 0.834% | 4.75% | 3.18% | 0/12 |
 | 0.10 | geometry | 2.2e-05 | 1.4e-01 | 1.100% | 76.4% | 39.0% | 0/12 |
 | 0.10 | geometry+pair | 2.2e-05 | 2.1e-04 | 1.100% | 4.34% | 3.37% | 0/12 |
+| 0.15 | geometry | 7.1e-06 | 1.2e-01 | 0.257% | 20.9% | 16.2% | 0/12 |
+| 0.15 | geometry+pair | 7.1e-06 | 3.5e-03 | 0.257% | 4.63% | 2.99% | 0/12 |
+| 0.20 | geometry | 7.3e-06 | 3.5e-01 | 0.145% | 24.1% | 12.4% | 0/12 |
+| 0.20 | geometry+pair | 7.3e-06 | 3.8e-03 | 0.145% | 5.08% | 2.85% | 0/12 |
 
 **The catastrophic case was representational, and that is all that is settled.**
 
 - At `delta = 0.10` the richer edges cut rollout error from `76.4%` to `4.34%` (17.6×)
   and one-step MSE from `1.4e-01` to `2.1e-04` (660×). A layout that makes the missing
   term linear removes the blow-up entirely, which locates the original failure in the
-  encoding, not in the optimizer.
-- It is still not enough to beat the prior. The prior wins in `12/12` starts at every
-  delta in both layouts, and at `0.10` the surrogate's one-step MSE remains about 10×
-  the prior's deficit. Being able to *express* the perturbed law is necessary and was
-  not sufficient.
+  encoding, not in the optimizer. The same holds at `0.15` and `0.20`, where the
+  original layout stays at `21%`/`24%` and the richer one at `4.6%`/`5.1%`.
+- It is still not enough to beat the prior. The prior wins in `12/12` starts at all
+  eight deltas in both layouts. Nowhere in `0 <= delta <= 0.20` does the crossover the
+  hybrid depends on appear: the surrogate's one-step MSE is 10× to 500× the prior's
+  deficit throughout, so there is no perturbation strength at which adding a learned
+  term helps.
 - The richer edges are not free: at `delta = 0` they make the rollout *worse*
   (`2.07%` → `3.86%`) while slightly improving one-step accuracy. Extra columns change
   what compounds over 100 steps, and a wider input is not a uniform upgrade.
+- The prior's own deficit is not monotonic in delta (`2.2e-05` at `0.10` but `7.1e-06`
+  at `0.15`), because the perturbed law changes the trajectory's size and speed, and
+  the normaliser is refit per run. Cross-delta comparisons of the percentages are
+  therefore not apples-to-apples; the within-delta, prior-versus-model comparison is.
 
 So the honest summary is narrower than "richer features help": they fix the regime
 where the model had no way to represent the answer at all, and they leave the regime
