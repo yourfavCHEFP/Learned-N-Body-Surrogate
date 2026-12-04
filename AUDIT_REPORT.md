@@ -12,21 +12,39 @@
 > resolvable with `git show 99081dd:README.md`. The same applies to `RESULTS.md` and
 > `.github/workflows/cml.yaml`, both of which were also rewritten in Phase 0.
 
-> **Remediation status (added 2026-12-03, on completion of Phase 4).**
-> All five phases in §3 have landed on `main`; nothing in §3 remains outstanding.
+> **Remediation status (added 2026-12-03; revised 2026-12-04 with every row re-checked
+> against the tree).**
+> Phases 0, 3 and 4 are closed row by row. Phases 1 and 2 are closed except two rows,
+> which are named below rather than counted as done.
 >
 > | Phase | Scope | Landed as | Status |
 > | --- | --- | --- | --- |
-> | 0 | Make the claims match the code | PR #1 | merged |
-> | 1–2 | Scientific validity, reproducibility | PR #2 | merged |
-> | 3 | Code quality and physics tests | PR #3 | merged |
-> | 4 | Documentation and packaging | PR #4 | merged |
+> | 0 | Make the claims match the code | PR #1 | closed — all 9 rows |
+> | 1 | Scientific validity | PR #2 | closed except the dataset-scope row |
+> | 2 | Reproducibility | PR #2 | closed except the lockfile row (now closed) |
+> | 3 | Code quality and physics tests | PR #3 | closed — all 9 rows; the optional `rollout.py`/`dataset.py` split was not taken |
+> | 4 | Documentation and packaging | PR #4 | closed — all 5 rows |
 >
-> Phase 3 removed six modules that had no importers, added 104 tests (109 in total,
-> 93.8% coverage against a 70% gate) and made `ruff` and `mypy` blocking in CI instead
-> of `continue-on-error`. Phase 4 rewrote `docs/index.html` against the measured
-> results and added `CITATION.cff`, `CONTRIBUTING.md`, `CHANGELOG.md` and a PEP 561
-> `py.typed` marker.
+> Phase 3 removed six modules that had no importers, added 104 tests, and made `ruff`
+> and `mypy` blocking in CI instead of `continue-on-error`. Phase 4 rewrote
+> `docs/index.html` against the measured results and added `CITATION.cff`,
+> `CONTRIBUTING.md`, `CHANGELOG.md` and a PEP 561 `py.typed` marker. As of the Phase 15
+> merge the suite is 139 tests, `ruff check .` and `mypy src` are clean, and coverage
+> gates CI at 70%.
+>
+> **Two rows are not closed, and this note previously claimed otherwise:**
+>
+> 1. *Phase 2 — lockfile.* `requirements.txt` was deleted as planned, but no lockfile
+>    replaced it, so F22 stayed half-fixed: one dependency definition, still only lower
+>    bounds. Now closed by a committed `uv.lock` (`uv lock`, resolved from
+>    `pyproject.toml` alone).
+> 2. *Phase 1 — dataset scope.* The ≥50 varied systems split **by system** were never
+>    generated. `data/simulated/` still holds the single milestone trajectory plus five
+>    cross-system test files, so cross-system generalisation is measured on those five
+>    rather than on a generated distribution, and it is reported under the old protocol.
+>    This is carried openly as limitation 4 of `README.md` rather than claimed as
+>    remediated; generating the set would change the Phase 1 headline numbers and
+>    belongs in its own phase.
 >
 > Of the §4 open questions, **Q2, Q5, Q6 and Q7 are closed** by the remediation above.
 > **Q1, Q3, Q4 and Q8 remain open** — each concerns the provenance of an earlier run
@@ -182,7 +200,7 @@ Ordering is deliberate: Phase 0 and 1 are cheap and restore integrity; Phase 1 *
 | `rollout.py:112-150` | **Integrator.** Evaluate `a` at `(x_{n+1}, v_{n+1})` or drop velocity from the node features used by the integrator, so the scheme is genuinely symplectic. | 0.5 d |
 | `rollout.py:228-256`, `train_hnn.py` | **Fair HNN comparison.** Roll the HNN out with `velocity_verlet_step`/`symplectic_rollout` (`symplectic_integrator.py:50` already exists) instead of Euler, and central-difference the `dp/dt` target. | 1 d |
 | `train_baseline.py` + `checkpoints/baseline/` | **Baseline.** Retrain with current code, commit `normalizer.npz` alongside, fix `evaluate_one_step.py:182` to load each model's own normaliser. Record `{git_sha, seed, config, normalizer_hash}` beside every checkpoint. | 0.5 d |
-| `data/simulated/` + new generator | **Dataset scope.** Generate ≥50 varied systems (mass ratio, N, eccentricity) and split by *system*, so generalisation is measurable in-distribution. | 2–3 d |
+| `data/simulated/` + new generator | **Dataset scope.** Generate ≥50 varied systems (mass ratio, N, eccentricity) and split by *system*, so generalisation is measurable in-distribution. **Not done** — carried as `README.md` limitation 4; see the remediation-status note above. | 2–3 d |
 | `src/nbody_surrogate/residual_model.py` | **Residual framing.** Either supply a target the analytic prior cannot express (REBOUNDx, GR correction) or delete the residual model and its claims ([README.md:63](README.md:63)). | 0.5 d |
 
 **Done-check:** the headline table can be regenerated from a clean clone by one command; it reports chronological-split, train-fit-normaliser, max-energy-drift numbers; and the README's abstract is edited to match whatever those turn out to be (including "no energy advantage").
@@ -198,7 +216,7 @@ Ordering is deliberate: Phase 0 and 1 are cheap and restore integrity; Phase 1 *
 | `pyproject.toml:100` | Add `[project.scripts]`: `nbody-sim`, `nbody-train`, `nbody-evaluate`, `nbody-report`. |
 | new `Makefile` (or `noxfile.py`) | `make data`, `make train`, `make eval`, `make test`, `make lint`, `make reproduce`. Fold `run_all_phases.sh` in and delete it. |
 | all `train_*.py` | Seed everything: `torch.manual_seed`, `np.random.seed`, `torch.use_deterministic_algorithms(True)`, generator on every DataLoader. Add `--seed` flag. |
-| `requirements.txt` | Delete — `pyproject.toml` is the single source of truth. Add a lockfile (`uv lock` / `pip-compile`). |
+| `requirements.txt` | Delete — `pyproject.toml` is the single source of truth. Add a lockfile (`uv lock` / `pip-compile`). **Done 2026-12-04:** `requirements.txt` deleted in Phase 2; `uv.lock` committed. |
 | `generate_varied_systems.py:89` | Replace raw `np.savez` with `SimResult.save` so `G` is stored (fixes F23). |
 | `scripts/fetch_*.py` | Add a `--offline`/cache path and document that they need network; they are currently un-runnable in a sandbox and undocumented. |
 | `.github/workflows/` | Real CI: matrix Python 3.11/3.12/3.13 (all three are claimed in `pyproject.toml:38-40`), `pip install -e ".[dev]"`, `pytest`, `ruff check`, `mypy`, and a tiny end-to-end smoke run on 10 snapshots. |
