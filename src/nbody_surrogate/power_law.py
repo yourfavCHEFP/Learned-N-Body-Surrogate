@@ -169,3 +169,35 @@ def power_law_trajectory(seed: dict, delta: float, steps: int, G: float) -> dict
         "masses": masses,
         "G": np.array(G),
     }
+
+
+def power_law_accelerations_torch(
+    positions,
+    masses,
+    edge_index,
+    G: float,
+    delta,
+    eps: float = 1e-6,
+):
+    """Torch twin of :func:`power_law_accelerations`, over a batched edge list.
+
+    ``positions`` and ``masses`` are node tensors in *physical* units, batched
+    exactly as ``torch_geometric.data.Batch`` lays them out (one row per body,
+    per-graph offsets already applied to ``edge_index``). ``delta`` is a scalar
+    tensor so the exponent can carry gradient.
+
+    The numpy version above evaluates the complete graph as a dense
+    ``(N, N, 3)`` tensor; this one walks the edge list instead, which is what a
+    graph network already holds and what keeps the computation cheap inside a
+    ``forward``. Both reduce to ``-G * sum_j m_j (r_i - r_j) / |r_i - r_j|^3``
+    at ``delta = 0``.
+    """
+    _require_torch()
+    import torch
+
+    diff = positions[edge_index[1]] - positions[edge_index[0]]
+    distance = torch.linalg.norm(diff, dim=-1).clamp_min(eps)
+    inverse = distance ** -(3.0 + delta)
+    message = -G * masses[edge_index[0]].unsqueeze(-1) * inverse.unsqueeze(-1) * diff
+    accelerations = torch.zeros_like(positions)
+    return accelerations.index_add_(0, edge_index[1], message)

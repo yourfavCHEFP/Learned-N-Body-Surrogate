@@ -47,6 +47,7 @@ _LAZY_ATTRS = {
     "HamiltonianNN": ".hamiltonian_model",
     "GNNSurrogate": ".model",
     "InteractionLayer": ".model",
+    "PowerLawSurrogate": ".parameterized",
     "ResidualGNNSurrogate": ".residual_model",
     "symplectic_rollout": ".symplectic_integrator",
     "velocity_verlet_step": ".symplectic_integrator",
