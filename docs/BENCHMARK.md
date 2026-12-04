@@ -279,6 +279,105 @@ network still in the loop.
   the prior's `1.1%`). Nothing here suggests the network adds accuracy over the
   offline estimator; it shows it can reach the same answer from a single state.
 
+## Does the exponent actually track? (Phase 15)
+
+Phase 14 measured its model only against a truth whose exponent held still, so
+its "one number, inferred per state" claim was untested — any constant fits a
+constant. Three experiments here put a *moving* exponent underneath the model.
+`scripts/varying_exponent.py` runs all three; the JSON for each is in
+`results/phase15/`.
+
+### A ramp: the head collapses to a constant
+
+The truth's exponent rises linearly from `0.02` to `0.18` over the trajectory.
+Everything else is as in Phase 14 (milestone system, 100-step rollouts, 12
+starts).
+
+| method | rollout RMS |
+|---|---|
+| Newtonian prior | 1.0736% |
+| fitted scalar (one number for the whole split) | 0.6082% |
+| learned (graph) | 0.5695% |
+| oracle (the true time-varying law) | 0.0000% |
+
+The model beats both the prior and the one-scalar fit in 12/12 starts — but it
+does so with a *constant*. Its inferred exponent is `0.0725` at the first test
+state and `0.0725` at the last, with a spread of `2.3e-07`; the truth was moving
+through a range of `0.16`. Mean absolute tracking error is `9.6e-02`, comparable
+to the size of the ramp itself. Training for 200 epochs instead of 60 changes
+nothing: the metrics are byte-identical.
+
+So the head converged to something very close to the *offline fitted scalar*
+(`0.0666`) — the value that is optimal when you must pick one number and the
+law moves underneath you. It found the average, not the trajectory.
+
+### Per-body exponents on the milestone system: unidentifiable
+
+One exponent per source body, `[0.22, 0.11, 0.0]`, with node mode trained
+alongside graph mode.
+
+| method | rollout RMS |
+|---|---|
+| Newtonian prior | 0.1385% |
+| fitted scalar | 0.0001% |
+| learned (graph) | 0.0001% |
+| learned (node) | 0.0001% |
+
+Both models converge to `0.22` for every body and match the oracle to roundoff.
+The truth was `[0.22, 0.11, 0.0]`. This is not a model failure — it is
+unidentifiability in the system: the milestone masses are `[1.0, 3e-06, 9.5e-04]`,
+so the two bodies carrying the other exponents are effectively test particles,
+and their exponents do not measurably change the dynamics. The data cannot
+distinguish the two laws.
+
+### Per-body exponents on a system where every body pulls
+
+The milestone system cannot test per-body inference at all, so the script got a
+second system: three equal-mass bodies on the figure-eight orbit (Chenciner &
+Montgomery), scaled into this package's units. It is bound, strongly interacting,
+and symmetric between the bodies. Truth is `[0.06, 0.03, 0.0]`; 8 starts, 10-step
+rollouts over the bound window.
+
+| method | rollout RMS |
+|---|---|
+| Newtonian prior | 0.6076% |
+| fitted scalar | 0.4429% |
+| learned (graph) | 0.4497% |
+| learned (node) | 0.4498% |
+| oracle | 0.0000% |
+
+Now the perturbation is genuinely visible (prior error ~0.6%) and all three
+learned/fitted methods beat the prior in 8/8 starts. But node mode is *identical*
+to graph mode to four decimal places, and neither finds the per-body structure:
+graph predicts `0.0154`, node predicts `0.0154` per body with a spread of
+`1.8e-05`. The truth's mean per-body exponent is `0.03`. Both models found one
+small number and kept it.
+
+### The honest reading
+
+Two things are now established that were not before:
+
+- **The head does not infer per state.** On a moving exponent it outputs a
+  constant, and that constant is very close to the offline fitted average. The
+  Phase 14 description "predicts the exponent per state" is supported only in the
+  degenerate sense that a constant is a function of the state.
+- **Per-body exponents are unidentifiable on the milestone system**, and the
+  equal-mass test that avoids that limit shows node mode collapsing to graph
+  mode rather than using its extra freedom.
+
+One thing is not established: the scripts test epoch count as the only lever.
+No learning-rate search, no architecture change, no per-node normalisation was
+tried, and the node head shares one MLP across bodies with no mechanism that
+would push different bodies apart in the absence of a driving gradient
+difference. "Does not track under this training setup" is the measured claim;
+"cannot track" is not.
+
+A real dynamical cause is also plausible and untested: on any given trajectory
+the exponent mostly trades off against the masses and the initial conditions, so
+a single constant explains the accelerations almost as well as the true varying
+law. The oracle column shows the residual a correct varying law *would* remove;
+nothing here isolates how much of it a per-state model could in principle reach.
+
 ## Caveats
 
 - One trajectory, one system (the synthetic milestone system). These are not results
