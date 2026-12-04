@@ -128,6 +128,54 @@ normaliser uses turns floating-point residue into the dominant loss term; that f
 local to this experiment and does not affect the checkpoint the benchmark uses. A
 negative result here constrains this model family, not surrogates as a field.
 
+## Was that failure representational or learned?
+
+The perturbed sweep above leaves one question open. A four-column edge is
+`[dx, dy, dz, r]`, and the missing term is proportional to `r**(-delta)`. Extracting a
+negative power from a raw coordinate is not something a small MLP does easily, so the
+`delta = 0.10` collapse might be a limit of the *input encoding* rather than of the
+model or the training budget.
+
+`dataset.build_edge_features` now supports a second layout, `geometry+pair`, which
+appends three dimensionless columns per edge: `log10(r / scale)`, the normalised log
+mass of the source body, and `log10(G m_source / r**2 / acc_scale)`. Under any radial
+power law the true pair term is the Newtonian one times `r**(-delta)`, so it is
+*linear* in the log-radius column — one linear map away instead of a power to be
+discovered. Default stays `geometry`, so every existing checkpoint is unaffected.
+
+Command: `python scripts/perturbed_regime.py --delta <d> --epochs 200 --steps 2000
+--edge-features {geometry,geometry+pair}` — identical budget on both sides, fresh GNN
+per run, same 12 held-out starts. Raw numbers in `results/phase12/*.json`.
+
+| delta | edges | prior one-step MSE | surrogate one-step MSE | prior rollout | surrogate rollout | hybrid a=0.5 | surrogate better |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | geometry | 0 | 1.6e-05 | 0.0000% | 2.07% | 1.14% | 0/12 |
+| 0 | geometry+pair | 0 | 1.1e-05 | 0.0000% | 3.86% | 2.80% | 0/12 |
+| 0.01 | geometry | 2.1e-07 | 7.0e-05 | 0.108% | 1.11% | 1.20% | 0/12 |
+| 0.01 | geometry+pair | 2.1e-07 | 5.8e-05 | 0.108% | 3.67% | 2.56% | 0/12 |
+| 0.05 | geometry | 4.4e-06 | 1.6e-03 | 0.489% | 13.4% | 4.89% | 0/12 |
+| 0.05 | geometry+pair | 4.4e-06 | 1.9e-03 | 0.489% | 2.32% | 1.50% | 0/12 |
+| 0.10 | geometry | 2.2e-05 | 1.4e-01 | 1.100% | 76.4% | 39.0% | 0/12 |
+| 0.10 | geometry+pair | 2.2e-05 | 2.1e-04 | 1.100% | 4.34% | 3.37% | 0/12 |
+
+**The catastrophic case was representational, and that is all that is settled.**
+
+- At `delta = 0.10` the richer edges cut rollout error from `76.4%` to `4.34%` (17.6×)
+  and one-step MSE from `1.4e-01` to `2.1e-04` (660×). A layout that makes the missing
+  term linear removes the blow-up entirely, which locates the original failure in the
+  encoding, not in the optimizer.
+- It is still not enough to beat the prior. The prior wins in `12/12` starts at every
+  delta in both layouts, and at `0.10` the surrogate's one-step MSE remains about 10×
+  the prior's deficit. Being able to *express* the perturbed law is necessary and was
+  not sufficient.
+- The richer edges are not free: at `delta = 0` they make the rollout *worse*
+  (`2.07%` → `3.86%`) while slightly improving one-step accuracy. Extra columns change
+  what compounds over 100 steps, and a wider input is not a uniform upgrade.
+
+So the honest summary is narrower than "richer features help": they fix the regime
+where the model had no way to represent the answer at all, and they leave the regime
+where it must *out-fit a correct prior* exactly where it was.
+
 ## Caveats
 
 - One trajectory, one system (the synthetic milestone system). These are not results
