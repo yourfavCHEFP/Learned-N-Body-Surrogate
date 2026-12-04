@@ -125,15 +125,23 @@ class PowerLawSurrogate(nn.Module):
                 for _ in range(num_mp_layers)
             ]
         )
+        # The output projection is held separately, not only inside the
+        # ``Sequential``: indexing a ``Sequential`` type-checks as
+        # ``Tensor | Module``, so ``delta_head[-1].bias`` is not visible to a
+        # type checker as a tensor and zeroing it through the container fails
+        # ``mypy`` on the CI pin (1.13–1.19) even though the code is correct.
+        self.delta_out = nn.Linear(hidden_dim, 1)
         self.delta_head = nn.Sequential(
             build_mlp(hidden_dim, hidden_dim, hidden_dim, num_layers=2),
-            nn.Linear(hidden_dim, 1),
+            self.delta_out,
         )
         # A head that starts at exactly zero raw output starts at ``delta_init``
         # exactly, which is what makes ``delta_span=0`` a usable "this model is
-        # the law" test. The output bias is a one-element tensor and so is
-        # already 0-dimensional, but the default init is not zero.
-        nn.init.zeros_(self.delta_head[-1].bias)
+        # the law" test. The default bias init is not zero. Narrowing rather
+        # than asserting keeps this checkable on every ``mypy`` version.
+        out_bias = self.delta_out.bias
+        if out_bias is not None:
+            nn.init.zeros_(out_bias)
 
         # A distribution is accepted so ``delta_span=0`` + this is an exact
         # start at any per-body law, which is what the unit test that proves
