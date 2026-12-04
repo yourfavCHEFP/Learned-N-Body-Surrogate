@@ -22,9 +22,14 @@ and for a general ``delta`` the denominator exponent becomes ``3 + delta``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from nbody_surrogate.dataset import _require_torch
+
+if TYPE_CHECKING:  # torch is optional for this package; see dataset._require_torch
+    import torch
 
 
 def power_law_accelerations(
@@ -175,8 +180,8 @@ def power_law_accelerations_torch(
     positions,
     masses,
     edge_index,
-    G: float,
-    delta,
+    G: float | torch.Tensor,
+    delta: float | torch.Tensor,
     eps: float = 1e-6,
 ):
     """Torch twin of :func:`power_law_accelerations`, over a batched edge list.

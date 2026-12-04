@@ -71,6 +71,17 @@ class PowerLawSurrogate(nn.Module):
             kernel blow up rather than make the loss grow.
     """
 
+    # Registered as buffers in __init__, so they exist only through
+    # ``nn.Module.__getattr__``. Annotating them here is what keeps type
+    # checkers from resolving every use to ``Tensor | Module``.
+    G: torch.Tensor
+    pos_mean: torch.Tensor
+    pos_std: torch.Tensor
+    acc_mean: torch.Tensor
+    acc_std: torch.Tensor
+    mass_mean: torch.Tensor
+    mass_std: torch.Tensor
+
     def __init__(
         self,
         normalizer: Normalizer,
