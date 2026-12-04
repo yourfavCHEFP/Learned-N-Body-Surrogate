@@ -11,6 +11,26 @@ published measurements mean, not a change in an API contract.
 
 ### Added
 
+- Phase 17 — a 50-system generated distribution and the first held-out-*system*
+  generalisation measurement on the Phase 1 protocol. `scripts/generalisation_systems.py`
+  draws 2–4 planet systems (masses log-uniform in `1e-6`–`1e-3` Msun, axes 0.4–5.5 AU,
+  `e` ≤ 0.4) from a seeded generator, splits **by system** into 30 / 8 / 12, fits the
+  normaliser on training systems only, and scores the GNN, an equally-trained MLP and the
+  Newtonian prior with the same rollout integrator.
+
+  Result: neither model beats the prior on any of the 12 held-out systems — rollout error
+  at 0.6 yr is `1.39e-01` (GNN, 150 epochs) and `7.81e-02` (MLP) against `1.71e-03` for
+  the prior — and the plain MLP is better than the GNN on both metrics at both budgets.
+  This closes audit limitation 4 with a measured negative rather than a caveat. Numbers,
+  the metric bug found while producing them, and the caveats are in `docs/BENCHMARK.md`
+  Phase 17; `README.md` limitation 4 and the audit's remediation note are updated to
+  match.
+
+  The harness's first rollout metric broadcast the truth state against the whole rolled
+  history, letting the `t = 0` displacement dominate; under that bug the prior appeared to
+  score `2.62e-01` and the models looked equal to it. The fix is indexed at the horizon
+  and pinned by `tests/test_generalisation_systems.py`.
+
 - Phase 16 — a state-dependent route for the exponent, and what it does and does not
   fix. `PowerLawSurrogate(head_skip=True)` prepends the raw node features and the
   node encoder's output to the message-passed embedding that `delta_head` reads;

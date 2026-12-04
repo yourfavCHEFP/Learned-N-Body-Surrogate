@@ -1,0 +1,31 @@
+{
+  "systems": 50,
+  "steps": 600,
+  "stride": 2,
+  "epochs": 40,
+  "horizon": 60,
+  "seed": 17,
+  "split": {
+    "train": 30,
+    "val": 8,
+    "test": 12
+  },
+  "results": {
+    "gnn": {
+      "one_step_mse": 0.017267874875203437,
+      "train_seconds": 98.13,
+      "rollout_mean": 0.18684706829116615,
+      "prior_mean": 0.0017114145668522453,
+      "better_than_prior_in": 0,
+      "n_systems": 12
+    },
+    "mlp": {
+      "one_step_mse": 0.007999444545969002,
+      "train_seconds": 21.7,
+      "rollout_mean": 0.10715967746426364,
+      "prior_mean": 0.0017114145668522453,
+      "better_than_prior_in": 0,
+      "n_systems": 12
+    }
+  }
+}

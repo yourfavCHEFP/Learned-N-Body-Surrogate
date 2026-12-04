@@ -151,6 +151,10 @@ results/*
 !results/phase16/
 !results/phase16/*.json
 
+# Phase 17: generalisation over a 50-system generated distribution.
+!results/phase17/
+!results/phase17/*.json
+
 # Temporary experiment files
 tmp/
 temp/
