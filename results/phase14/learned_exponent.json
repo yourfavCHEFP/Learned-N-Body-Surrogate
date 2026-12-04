@@ -1,0 +1,198 @@
+{
+  "0.01": {
+    "delta_true": 0.01,
+    "delta_fitted": 0.00999973673143708,
+    "delta_learned": {
+      "mean": 0.010000326158478855,
+      "sd": 4.7491401660430874e-07,
+      "mean_abs_error": 4.509035497902991e-07,
+      "n": 40
+    },
+    "summaries": {
+      "newtonian prior": {
+        "mean": 0.0010778234944618906,
+        "sd": 7.016213005075377e-05,
+        "ci95": 4.457919120122811e-05,
+        "n": 12
+      },
+      "fitted exponent": {
+        "mean": 2.8133529226819536e-08,
+        "sd": 1.8326347842935704e-09,
+        "ci95": 1.1644084407350004e-09,
+        "n": 12
+      },
+      "learned exponent": {
+        "mean": 4.8732751107163744e-08,
+        "sd": 3.9569961071756e-08,
+        "ci95": 2.5141723308099776e-08,
+        "n": 12
+      }
+    },
+    "one_step_mse": {
+      "newtonian prior": 2.0912629493914383e-07,
+      "fitted exponent": 1.4262407907301344e-16,
+      "learned exponent": 6.734794038904647e-16
+    },
+    "vs_prior": {
+      "fitted exponent": {
+        "mean_diff": -0.0010777953609326638,
+        "better_in": 12,
+        "n": 12
+      },
+      "learned exponent": {
+        "mean_diff": -0.0010777747617107835,
+        "better_in": 12,
+        "n": 12
+      }
+    },
+    "epochs": 40,
+    "edge_features": "geometry"
+  },
+  "0.05": {
+    "delta_true": 0.05,
+    "delta_fitted": 0.04999847827417746,
+    "delta_learned": {
+      "mean": 0.05000077886506915,
+      "sd": 2.7757561174293714e-07,
+      "mean_abs_error": 7.788650691481491e-07,
+      "n": 40
+    },
+    "summaries": {
+      "newtonian prior": {
+        "mean": 0.004888331045298749,
+        "sd": 0.0006327997565686543,
+        "ci95": 0.0004020644943327455,
+        "n": 12
+      },
+      "fitted exponent": {
+        "mean": 1.4250916403559384e-07,
+        "sd": 1.8503911148442024e-08,
+        "ci95": 1.175690350991662e-08,
+        "n": 12
+      },
+      "learned exponent": {
+        "mean": 8.150711529001278e-08,
+        "sd": 2.350619955324448e-08,
+        "ci95": 1.4935227358979684e-08,
+        "n": 12
+      }
+    },
+    "one_step_mse": {
+      "newtonian prior": 4.415818062663141e-06,
+      "fitted exponent": 3.771122910893776e-15,
+      "learned exponent": 1.1641942803757196e-15
+    },
+    "vs_prior": {
+      "fitted exponent": {
+        "mean_diff": -0.004888188536134715,
+        "better_in": 12,
+        "n": 12
+      },
+      "learned exponent": {
+        "mean_diff": -0.0048882495381834595,
+        "better_in": 12,
+        "n": 12
+      }
+    },
+    "epochs": 40,
+    "edge_features": "geometry"
+  },
+  "0.1": {
+    "delta_true": 0.1,
+    "delta_fitted": 0.0999963468276937,
+    "delta_learned": {
+      "mean": 0.09999881032854319,
+      "sd": 2.817323907630374e-07,
+      "mean_abs_error": 1.1896714568193634e-06,
+      "n": 40
+    },
+    "summaries": {
+      "newtonian prior": {
+        "mean": 0.011002800162718563,
+        "sd": 0.001713296717330774,
+        "ci95": 0.0010885841392083634,
+        "n": 12
+      },
+      "fitted exponent": {
+        "mean": 3.6973059614395135e-07,
+        "sd": 5.779966451970804e-08,
+        "ci95": 3.672440238241061e-08,
+        "n": 12
+      },
+      "learned exponent": {
+        "mean": 1.2389102081609343e-07,
+        "sd": 1.8686017190019955e-08,
+        "ci95": 1.1872608948741367e-08,
+        "n": 12
+      }
+    },
+    "one_step_mse": {
+      "newtonian prior": 2.162558205467304e-05,
+      "fitted exponent": 2.470012003073787e-14,
+      "learned exponent": 2.7086857877981068e-15
+    },
+    "vs_prior": {
+      "fitted exponent": {
+        "mean_diff": -0.01100243043212242,
+        "better_in": 12,
+        "n": 12
+      },
+      "learned exponent": {
+        "mean_diff": -0.011002676271697745,
+        "better_in": 12,
+        "n": 12
+      }
+    },
+    "epochs": 40,
+    "edge_features": "geometry"
+  },
+  "0.2": {
+    "delta_true": 0.2,
+    "delta_fitted": 0.19999070513253622,
+    "delta_learned": {
+      "mean": 0.20001060776412488,
+      "sd": 2.459599920262885e-06,
+      "mean_abs_error": 1.0607764124859197e-05,
+      "n": 40
+    },
+    "summaries": {
+      "newtonian prior": {
+        "mean": 0.0014477308672779477,
+        "sd": 0.00013429433906417387,
+        "ci95": 8.53271275266827e-05,
+        "n": 12
+      },
+      "fitted exponent": {
+        "mean": 6.988636719356367e-08,
+        "sd": 1.171117439824293e-08,
+        "ci95": 7.4409753853331066e-09,
+        "n": 12
+      },
+      "learned exponent": {
+        "mean": 7.478971162173929e-08,
+        "sd": 1.6668534602932907e-08,
+        "ci95": 1.0590753025469896e-08,
+        "n": 12
+      }
+    },
+    "one_step_mse": {
+      "newtonian prior": 7.299542799305771e-06,
+      "fitted exponent": 1.447266907688013e-14,
+      "learned exponent": 1.8773563716967995e-14
+    },
+    "vs_prior": {
+      "fitted exponent": {
+        "mean_diff": -0.0014476609809107538,
+        "better_in": 12,
+        "n": 12
+      },
+      "learned exponent": {
+        "mean_diff": -0.0014476560775663258,
+        "better_in": 12,
+        "n": 12
+      }
+    },
+    "epochs": 40,
+    "edge_features": "geometry"
+  }
+}
