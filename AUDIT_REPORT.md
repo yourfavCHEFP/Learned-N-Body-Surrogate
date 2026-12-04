@@ -47,10 +47,13 @@
 >
 >    The result is a negative one, and it is the one this audit predicted: neither the GNN
 >    nor the MLP beats the prior on any of the 12 held-out systems (rollout at 0.6 yr
->    `1.4e-01` / `7.8e-02` against `1.7e-03`), and the plain MLP outperforms the GNN on
->    both metrics at both training budgets. `README.md` limitation 4 now carries those
->    numbers instead of the old five-system protocol. Table and caveats in
->    `docs/BENCHMARK.md`, Phase 17; raw runs in `results/phase17/`.
+>    `1.4e-01` / `7.8e-02` against `1.7e-03`). The GNN's larger deficit is overfitting
+>    across systems rather than architecture: it fits its training systems to `1.1e-03`,
+>    below the prior's own floor, against `1.7e-02` held out, and correcting its learning
+>    rate reverses the one-step ranking without rescuing the rollout. `README.md`
+>    limitation 4 now carries those numbers instead of the old five-system protocol.
+>    Table, diagnosis and caveats in `docs/BENCHMARK.md`, Phase 17; raw runs in
+>    `results/phase17/`.
 >
 >    The Phase 1 headline numbers do **not** change: the milestone-system results are a
 >    separate measurement and this phase adds a held-out-system measurement beside them
