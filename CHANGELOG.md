@@ -11,6 +11,15 @@ published measurements mean, not a change in an API contract.
 
 ### Added
 
+- Audit remediation closed, row by row. `AUDIT_REPORT.md`'s status note is now
+  checked against the tree rather than restated: it names the two rows of §3 that
+  were never done instead of counting them as complete. The lockfile row is now
+  closed by a committed `uv.lock`, resolved from `pyproject.toml` alone, so the
+  project has one dependency definition and a reproducible environment. The
+  dataset-scope row (≥50 varied systems, split by system) remains open and is
+  carried as `README.md` limitation 4; generating it would move the Phase 1
+  headline numbers and is a phase of its own.
+
 - Phase 15 — varying exponents, and an honest answer about tracking. New laws in
   `nbody_surrogate.power_law`: `power_law_accelerations_per_body` (one exponent
   per source body), `power_law_scheduled_trajectory` and a `t0`-aware
@@ -27,7 +36,22 @@ published measurements mean, not a change in an API contract.
   per-body exponents are unidentifiable outright, because two of the three
   bodies are effectively test particles.
 
+### Diagnosed
+
+- Why the Phase 15 head collapses to a constant, located rather than speculated.
+  The per-snapshot fit recovers the true exponent exactly and the true per-state
+  law scores zero training loss against `3.17e-06` for the best constant, so
+  neither the data nor the objective is at fault. Fitting `delta_head` alone to
+  the oracle exponents plateaus at `2.13e-03` and emits a constant. Its input,
+  the mean-pooled embedding, varies by `1.09e-04` against a row norm of `0.577`
+  (`R² = -1167` for recovering trajectory index from it), and at the constant
+  solution the head's input weights receive gradients five orders of magnitude
+  below its bias. The exponent has no state-dependent route into the model.
+
 ### Fixed
+
+- `delta_head`'s output bias is now initialised to zero, so `delta_span=0` starts
+  at exactly `delta_init` instead of at a slightly perturbed law.
 
 - `scripts/varying_exponent.py` rejected a rollout when the test block happened
   to be exactly `horizon + 1` long — an off-by-one that only bit on short
