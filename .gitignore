@@ -136,6 +136,9 @@ results/*
 # (delta, edge layout) pair, so they stay traceable from a clean clone.
 !results/phase12/
 !results/phase12/*.json
+# Phase 13's exponent-recovery record, same reasoning.
+!results/phase13/
+!results/phase13/*.json
 
 # Temporary experiment files
 tmp/
