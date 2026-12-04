@@ -133,6 +133,94 @@ def kick_drift_kick(acc_fn, positions: np.ndarray, velocities: np.ndarray, dt: f
     return np.stack(positions_hist), np.stack(velocities_hist)
 
 
+def kick_drift_kick_timed(
+    acc_fn,
+    positions: np.ndarray,
+    velocities: np.ndarray,
+    dt: float,
+    steps: int,
+    t0: float = 0.0,
+):
+    """Kick-drift-kick for an acceleration that also depends on the time.
+
+    Identical to :func:`kick_drift_kick` except that ``acc_fn`` is called as
+    ``acc_fn(positions, velocities, t)``, which is what a force law whose
+    parameters drift with time needs. Keeping it a separate function rather
+    than adding an optional third argument means every existing caller's
+    signature stays exactly as it was. ``t0`` is the wall-clock time of the
+    initial state, so a rollout that starts mid-trajectory sees the time the
+    truth saw rather than resetting the clock to zero.
+    """
+    positions = np.asarray(positions, dtype=float).copy()
+    velocities = np.asarray(velocities, dtype=float).copy()
+    positions_hist = [positions.copy()]
+    velocities_hist = [velocities.copy()]
+    for step in range(steps):
+        time_now = t0 + step * dt
+        time_next = t0 + (step + 1) * dt
+        p_half = velocities + 0.5 * dt * acc_fn(positions, velocities, time_now)
+        positions = positions + dt * p_half
+        velocities = p_half + 0.5 * dt * acc_fn(positions, p_half, time_next)
+        positions_hist.append(positions.copy())
+        velocities_hist.append(velocities.copy())
+    return np.stack(positions_hist), np.stack(velocities_hist)
+
+
+def power_law_accelerations_per_body(
+    positions: np.ndarray,
+    masses: np.ndarray,
+    G: float,
+    deltas: np.ndarray,
+) -> np.ndarray:
+    """Power law with one exponent per *source* body.
+
+    ``deltas`` has shape ``(N,)``: source ``j`` pulls with exponent
+    ``3 + deltas[j]``. This is the law that a single pooled scalar cannot
+    represent, which is exactly why the review of the learned-exponent model
+    needs it -- with every delta equal it reduces to
+    :func:`power_law_accelerations`, and a test pins that down.
+    """
+    positions = np.asarray(positions, dtype=float)
+    masses = np.asarray(masses, dtype=float)
+    deltas = np.asarray(deltas, dtype=float)
+    diff = positions[..., :, None, :] - positions[..., None, :, :]
+    distances = np.linalg.norm(diff, axis=-1)
+    n_bodies = positions.shape[-2]
+    diagonal = np.arange(n_bodies)
+    safe = np.where(distances > 0.0, distances, 1.0)
+    inverse = safe ** -(3.0 + deltas)
+    inverse[..., diagonal, diagonal] = 0.0
+    return -G * np.einsum("...ij,j,...ijk->...ik", inverse, masses, diff)
+
+
+def power_law_scheduled_trajectory(
+    seed: dict, delta_fn, steps: int, G: float
+) -> dict:
+    """Integrate ``seed`` under a law whose exponent changes with time.
+
+    ``delta_fn(t)`` returns the exponent at time ``t``. For a constant
+    ``delta_fn`` this is bit-identical to :func:`power_law_trajectory`, which a
+    test checks, so the two ways of making ground truth cannot silently drift
+    apart.
+    """
+    masses = np.asarray(seed["masses"], dtype=float)
+    dt = float(seed["times"][1] - seed["times"][0])
+
+    def acceleration(positions: np.ndarray, _velocities: np.ndarray, t: float) -> np.ndarray:
+        return power_law_accelerations(positions, masses, G, float(delta_fn(t)))
+
+    positions, velocities = kick_drift_kick_timed(
+        acceleration, seed["positions"][0], seed["velocities"][0], dt, steps
+    )
+    return {
+        "times": np.asarray(seed["times"][0] + dt * np.arange(steps + 1)),
+        "positions": positions,
+        "velocities": velocities,
+        "masses": masses,
+        "G": np.array(G),
+    }
+
+
 def rollout_error(
     acc_fn,
     positions0: np.ndarray,
@@ -148,6 +236,29 @@ def rollout_error(
     so two scripts' percentages mean the same measurement.
     """
     predicted, _ = kick_drift_kick(acc_fn, positions0, velocities0, dt, horizon)
+    return float(np.sqrt(((predicted - truth) ** 2).sum(axis=2).mean())) / scale
+
+
+def rollout_error_timed(
+    acc_fn,
+    positions0: np.ndarray,
+    velocities0: np.ndarray,
+    dt: float,
+    horizon: int,
+    truth: np.ndarray,
+    scale: float,
+    t0: float = 0.0,
+) -> float:
+    """:func:`rollout_error` for a force law that also depends on the time.
+
+    Same metric, same integrator, same closure over ``scale`` -- the only
+    difference is that ``acc_fn`` is called as ``acc_fn(positions, velocities,
+    t)``, so a law whose parameters drift can be rolled out and scored against
+    a drifting truth.
+    """
+    predicted, _ = kick_drift_kick_timed(
+        acc_fn, positions0, velocities0, dt, horizon, t0=t0
+    )
     return float(np.sqrt(((predicted - truth) ** 2).sum(axis=2).mean())) / scale
 
 

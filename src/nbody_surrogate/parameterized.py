@@ -38,7 +38,9 @@ from nbody_surrogate.dataset import Normalizer
 from nbody_surrogate.model import InteractionLayer, build_mlp
 from nbody_surrogate.power_law import power_law_accelerations_torch
 
-__all__ = ["PowerLawSurrogate"]
+__all__ = ["DELTA_MODES", "PowerLawSurrogate"]
+
+DELTA_MODES: tuple[str, ...] = ("graph", "node")
 
 
 class PowerLawSurrogate(nn.Module):
@@ -69,6 +71,11 @@ class PowerLawSurrogate(nn.Module):
             starts at the prior and the search is bounded -- which matters
             because the exponent is unbounded and a stray value would make the
             kernel blow up rather than make the loss grow.
+        delta_mode: granularity of the exponent. ``"graph"`` pools every node
+            into one scalar per state -- the model Phases 13 and 14 measured --
+            and ``"node"`` keeps one exponent per body, which is what a law
+            with a spatially varying exponent needs. The two are compared in
+            ``scripts/varying_exponent.py``.
     """
 
     # Registered as buffers in __init__, so they exist only through
@@ -90,10 +97,14 @@ class PowerLawSurrogate(nn.Module):
         edge_input_dim: int = 4,
         hidden_dim: int = 64,
         num_mp_layers: int = 3,
-        delta_init: float = 0.0,
+        delta_init: float | torch.Tensor = 0.0,
         delta_span: float = 0.25,
+        delta_mode: str = "graph",
     ):
         super().__init__()
+        if delta_mode not in DELTA_MODES:
+            raise ValueError(f"delta_mode must be one of {DELTA_MODES}, got {delta_mode!r}")
+        self.delta_mode = delta_mode
         self.node_encoder = build_mlp(
             input_dim=node_input_dim,
             hidden_dim=hidden_dim,
@@ -119,7 +130,13 @@ class PowerLawSurrogate(nn.Module):
             nn.Linear(hidden_dim, 1),
         )
 
-        self.delta_init = float(delta_init)
+        # A distribution is accepted so ``delta_span=0`` + this is an exact
+        # start at any per-body law, which is what the unit test that proves
+        # node mode can represent one needs; a plain float keeps the old
+        # behaviour exactly and stays 0-dimensional for every checkpoint.
+        init = torch.as_tensor(delta_init, dtype=torch.float32)
+        self.delta_init: torch.Tensor
+        self.register_buffer("delta_init", init)
         self.delta_span = float(delta_span)
         self.register_buffer("G", torch.tensor(float(G)))
         for name in ("pos", "acc"):
@@ -138,31 +155,44 @@ class PowerLawSurrogate(nn.Module):
             "mass_std", torch.as_tensor(normalizer.mass_std, dtype=torch.float32)
         )
 
-        # Last exponent produced, one per graph; for inspection only. Never
+        # Last exponent produced, one per *node*; for inspection only. Never
         # read back in, because ``forward`` must return accelerations alone --
         # that is the contract the shared training loop expects.
         self.last_delta: torch.Tensor | None = None
 
     def predict_delta(self, data: Data) -> torch.Tensor:
-        """The exponent inferred from ``data``, one scalar per graph."""
-        x = self.node_encoder(data.x)
-        edge_attr = self.edge_encoder(data.edge_attr)
-        for mp_layer in self.mp_layers:
-            x = mp_layer(x, data.edge_index, edge_attr)
+        """The exponent inferred from ``data``, one scalar per *graph*.
 
+        In ``"node"`` mode this is the mean of the per-body exponents, which is
+        the honest summary of the field the model predicts but is not what
+        ``forward`` uses -- see :meth:`predict_delta_per_node`.
+        """
+        x = self._node_embeddings(data)
+        if self.delta_mode == "node":
+            return self._bounded(self.delta_head(x).squeeze(-1)).mean()
         pooled = global_mean_pool(x, self._batch_vector(data))
-        raw = self.delta_head(pooled).squeeze(-1)
-        return self.delta_init + self.delta_span * torch.tanh(raw)
+        return self._bounded(self.delta_head(pooled).squeeze(-1))
+
+    def predict_delta_per_node(self, data: Data) -> torch.Tensor:
+        """The exponent inferred for each body, shape ``(N,)``.
+
+        In ``"graph"`` mode every body of a graph gets that graph's scalar, so
+        this is the single place the two modes converge before the kernel.
+        """
+        x = self._node_embeddings(data)
+        if self.delta_mode == "node":
+            return self._bounded(self.delta_head(x).squeeze(-1))
+        return self.predict_delta(data)[self._batch_vector(data)]
 
     def forward(self, data: Data) -> torch.Tensor:
         """Accelerations in normalised units, produced by the inferred law."""
-        delta_per_graph = self.predict_delta(data)
-        self.last_delta = delta_per_graph.detach()
-        batch = self._batch_vector(data)
+        delta_per_node = self.predict_delta_per_node(data)
+        self.last_delta = delta_per_node.detach()
 
-        # One exponent per graph becomes one per *edge*. Both endpoints of an
-        # edge live in the same graph, so the target node's graph identifies it.
-        delta_per_edge = delta_per_graph[batch[data.edge_index[1]]]
+        # The exponent that shapes an edge is the *source* body's, matching
+        # ``power_law_accelerations_per_body``; in graph mode every body of a
+        # graph shares one value so the choice of endpoint cannot matter.
+        delta_per_edge = delta_per_node[data.edge_index[0]]
 
         positions = data.x[:, 1:4] * self.pos_std + self.pos_mean
         masses = 10.0 ** (data.x[:, 0] * self.mass_std + self.mass_mean) - 1e-8
@@ -170,6 +200,17 @@ class PowerLawSurrogate(nn.Module):
             positions, masses, data.edge_index, self.G, delta_per_edge
         )
         return (physical - self.acc_mean) / self.acc_std
+
+    def _node_embeddings(self, data: Data) -> torch.Tensor:
+        x = self.node_encoder(data.x)
+        edge_attr = self.edge_encoder(data.edge_attr)
+        for mp_layer in self.mp_layers:
+            x = mp_layer(x, data.edge_index, edge_attr)
+        return x
+
+    def _bounded(self, raw: torch.Tensor) -> torch.Tensor:
+        """Map the head's unbounded output into the reachable exponent interval."""
+        return self.delta_init + self.delta_span * torch.tanh(raw)
 
     @staticmethod
     def _batch_vector(data: Data) -> torch.Tensor:

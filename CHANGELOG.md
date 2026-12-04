@@ -11,6 +11,31 @@ published measurements mean, not a change in an API contract.
 
 ### Added
 
+- Phase 15 — varying exponents, and an honest answer about tracking. New laws in
+  `nbody_surrogate.power_law`: `power_law_accelerations_per_body` (one exponent
+  per source body), `power_law_scheduled_trajectory` and a `t0`-aware
+  `kick_drift_kick_timed` (an exponent that drifts with time), and
+  `rollout_error_timed`. `PowerLawSurrogate` gains `delta_mode="node"`, which
+  produces one exponent per body instead of one per graph. New script
+  `scripts/varying_exponent.py`.
+
+  The measurements are negative, and `BENCHMARK.md` records them that way: given
+  an exponent ramping from `0.02` to `0.18`, the learned head outputs a constant
+  `0.0725` (spread `2.3e-07`) and does not track it, at 60 epochs or 200. On the
+  equal-mass figure-eight system, node mode is identical to graph mode to four
+  decimal places rather than recovering a per-body law. On the milestone system
+  per-body exponents are unidentifiable outright, because two of the three
+  bodies are effectively test particles.
+
+### Fixed
+
+- `scripts/varying_exponent.py` rejected a rollout when the test block happened
+  to be exactly `horizon + 1` long — an off-by-one that only bit on short
+  trajectories.
+- `PowerLawSurrogate.delta_init` is now a buffer rather than a plain float, so a
+  per-body starting point survives `state_dict` and `delta_span=0` can hold an
+  exact starting law. Passing a float behaves exactly as before.
+
 - Phase 14 — `PowerLawSurrogate`: a graph backbone that predicts the power-law
   exponent per state and applies the law exactly, so the model's only free
   physics is the one number Phase 13 fitted offline. In `BENCHMARK.md` it beats

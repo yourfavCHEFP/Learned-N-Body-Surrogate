@@ -143,6 +143,10 @@ results/*
 !results/phase14/
 !results/phase14/*.json
 
+# Phase 15: the varying-exponent runs, including the two negative results.
+!results/phase15/
+!results/phase15/*.json
+
 # Temporary experiment files
 tmp/
 temp/
