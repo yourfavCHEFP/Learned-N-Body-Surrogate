@@ -110,6 +110,29 @@ model beats the integrator in any of them — 1.92% and 1.66% RMS position error
 0.13% — and the two learned models are statistically indistinguishable from each other.
 Full table, confidence intervals and caveats: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
+### A wrong force law, and what a learned exponent buys (Phases 13–16)
+
+Everything above measures models against a Newtonian target. Phases 13–16 ask the
+different question: if the truth were *not* Newtonian, could a model recover the
+modified law? The family is a power law, `|a| ~ r^-(3+delta)`, with `delta = 0`
+exactly Newtonian:
+
+| Phase | Result | Number |
+|---|---|---|
+| 13 | One exponent fitted offline from measured accelerations | prior `1.1%` rollout error → fitted `3.7e-05%` at `delta = 0.10` |
+| 14 | Same exponent predicted per state by a graph backbone, law applied exactly | beats the prior in 12/12 starts at every tested `delta`; matches the offline fit, does not beat it |
+| 15 | Does it track a `delta` that actually *moves* (ramped in time, or one per body)? | **No.** Emits a constant `0.0725` (spread `2.3e-07`) against a ramp `0.02 → 0.18` |
+| 16 | Give the head a route that carries state, then re-measure | **Half.** The exponent now moves (spread `2.2e-02` against a `3.3e-02` target) but is not correct: rollout `0.57%` → `0.81%` |
+
+The 15–16 pair is the interesting one, and it is reported as a negative result. Phase 15
+showed the head was blind — its input, a mean-pooled embedding, moved by `1.09e-04`
+against a norm of `0.577` over a whole trajectory — and Phase 16 showed that fixing the
+blindness is necessary but not sufficient. The head can now express a moving exponent
+and the training still selects a field that does not follow the ramp. That is a
+conditioning problem in the objective, not an architecture limit, and it is where the
+work stops. Full tables, per-body cases and the diagnosis:
+[docs/BENCHMARK.md](docs/BENCHMARK.md#does-the-exponent-actually-track-phase-15).
+
 ### Code health
 
 | Check | Result |
@@ -335,6 +358,20 @@ planned (AUDIT_REPORT F15).
   so this is an integration check, not a Phase 11 result. See
   [docs/PROVENANCE.md](docs/PROVENANCE.md) for what the earlier output was missing.
 - **Phase 12 — cross-system generalisation.** Re-measured above; the conclusion holds.
+- **Phase 13 — one-parameter exponent recovery.** `nbody_surrogate.power_law` holds the
+  perturbed law (exact Newtonian at `delta = 0`), a single-scalar fit, and a shared
+  kick-drift-kick integrator with a rollout metric. `scripts/learn_the_exponent.py`
+  refits the exponent from accelerations alone over twelve starts.
+- **Phase 14 — the exponent inside the model.** `PowerLawSurrogate` predicts it per
+  state from a graph backbone and applies the law exactly, so its only free physics is
+  one number. `scripts/learned_exponent_surrogate.py` runs the three-way comparison.
+- **Phase 15 — a moving exponent.** Time-ramped and per-body laws, a `t0`-aware
+  integrator, and `delta_mode="node"`; `scripts/varying_exponent.py`. Negative result:
+  the head emits a constant. Diagnosis in [docs/BENCHMARK.md](docs/BENCHMARK.md).
+- **Phase 16 — routing, and what it does not fix.** `head_skip=True` gives the head the
+  raw state, and `--freeze-backbone` separates "no route" from "the optimiser will not
+  take it". The head now varies with the state but still does not track the ramp, which
+  narrows the negative result rather than removing it. Off by default.
 
 ---
 
@@ -354,10 +391,14 @@ planned (AUDIT_REPORT F15).
    protocol).
 5. **Long-horizon divergence.** Both learned models depart sharply from the reference
    within ~250 steps. This is expected for chaotic systems but is not quantified here.
-6. **Formatting is not enforced.** `ruff format --check` would still change 32 files; only
+6. **Formatting is not enforced.** `ruff format --check` would still change 45 files; only
    lint, types and tests gate CI.
 7. **Residual coverage gap.** Coverage is 94%, the largest gap being `cli.py`'s dispatch
    branches, which need a subprocess-level test.
+8. **The learned exponent does not track a moving law.** Phases 15–16 establish that a
+   model given a route to the state still does not select the true, moving exponent
+   field; see the table above. Every exponent result is a single system, twelve starts
+   and one seed.
 
 ---
 
