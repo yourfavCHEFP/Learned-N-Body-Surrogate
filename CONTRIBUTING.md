@@ -44,6 +44,35 @@ Breaking changes to the experiment scripts are acceptable when they make the
 evaluation more honest; they are not acceptable when they only make a result
 look better.
 
+## Releasing
+
+A version bump marks a change in what the published measurements mean, not a
+change in an API contract. To cut a release:
+
+1. Bump `version` in `pyproject.toml` and `version` / `date-released` in
+   `CITATION.cff`, and add a matching section to `CHANGELOG.md`.
+2. Confirm the artefacts build and carry the marker this package is typed for:
+
+   ```bash
+   python -m build && python -c "import glob,zipfile;print([n for n in zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist() if n.endswith('py.typed')])"
+   ```
+
+3. Tag the merge commit and publish the release:
+
+   ```bash
+   git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
+   gh release create v0.2.0 --title "v0.2.0" --notes-from-tag
+   ```
+
+4. Publishing to PyPI is automated by
+   [`publish.yml`](.github/workflows/publish.yml), which runs on the release
+   being published. It uses **trusted publishing** — no API token is stored in
+   this repository or in GitHub secrets. The one-time setup lives on PyPI: under
+   *Publishing* for the project, add a trusted publisher naming this repository,
+   the workflow filename `publish.yml`, and the environment `pypi`. The workflow
+   can also be run manually from the Actions tab to publish an already-tagged
+   release.
+
 ## Attribution
 
 Commit messages and pull request descriptions should describe the work. Do not
