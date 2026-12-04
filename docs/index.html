@@ -130,6 +130,37 @@
     </p>
   </div>
 
+  <h2>What if the force law were wrong?</h2>
+  <p>
+    Every table above measures models against a Newtonian target. Phases 13–16 ask
+    the harder question — if the truth were a power law
+    <code>|a| ~ r<sup>-(3+δ)</sup></code> with <code>δ ≠ 0</code>, could a model
+    recover it? The answer is yes for a fixed <code>δ</code>, and no for one that
+    moves.
+  </p>
+  <table>
+    <thead>
+      <tr><th>Phase</th><th>Question</th><th>Result</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>13</td><td>Can one <code>δ</code> be fitted offline?</td><td>Prior <code>1.1%</code> rollout error → fitted <code>3.7e-05%</code></td></tr>
+      <tr><td>14</td><td>Can a network infer it per state?</td><td>Beats the prior in 12/12 starts; matches the offline fit, does not beat it</td></tr>
+      <tr><td>15</td><td>Does it track a <code>δ</code> that moves?</td><td><strong>No</strong> — emits a constant against a ramp <code>0.02 → 0.18</code></td></tr>
+      <tr><td>16</td><td>Does giving the head a route to the state fix it?</td><td><strong>Half</strong> — the exponent now varies, but the rollout worsens <code>0.57% → 0.81%</code></td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <p style="margin:0">
+      Phase 15 showed the head was blind: its input varied by <code>1.09e-04</code>
+      against a norm of <code>0.577</code> across a whole trajectory. Phase 16 showed
+      that fixing the blindness does not make the answer right — the head can now
+      express a moving exponent, and training still selects a field that does not
+      follow the ramp. That is a conditioning problem in the objective, not an
+      architecture limit, and it is recorded as a negative result rather than
+      smoothed over.
+    </p>
+  </div>
+
   <h2>Reproduce these numbers</h2>
   <pre><code>git clone https://github.com/yourfavCHEFP/Learned-N-Body-Surrogate.git
 cd Learned-N-Body-Surrogate
