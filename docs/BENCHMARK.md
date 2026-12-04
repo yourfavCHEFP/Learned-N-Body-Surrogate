@@ -75,6 +75,59 @@ of that effect explicit rather than leaving it as an assertion, and it is the me
 that should gate any future attempt to put this model inside an integrator on data where
 the prior is only approximate.
 
+## When the prior is wrong: does the surrogate earn its place?
+
+Every comparison above is circular. The labels are closed-form Newtonian
+accelerations, so the "surrogate" is fitting a formula we already hold exactly — it
+can only ever approximate the prior and can never surpass it. That is why the model
+loses everywhere, and it is not evidence about surrogates in general.
+
+`scripts/perturbed_regime.py` breaks the circularity. The ground truth is integrated
+under a force law the prior does not contain: inverse-square raised to exponent
+`3 + delta`. The prior stays plain Newtonian, so it now has a real, measurable
+deficit. Delta sets how much physics the prior is missing.
+
+Command: `python scripts/perturbed_regime.py --delta <d> --epochs 200 --steps 2000`
+(2000-step truth, 100-step rollouts, 12 held-out starts, fresh GNN trained per run).
+
+| delta | prior one-step MSE | surrogate one-step MSE | prior rollout | surrogate rollout | hybrid a=0.5 | surrogate better than prior |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 1.6e-05 | 0.0000% | 2.07% | 1.14% | 0/12 |
+| 0.01 | 2.1e-07 | 7.0e-05 | 0.108% | 1.11% | 1.20% | 0/12 |
+| 0.05 | 4.4e-06 | 1.6e-03 | 0.489% | 13.4% | 4.89% | 0/12 |
+| 0.10 | 2.2e-05 | 1.4e-01 | 1.100% | 76.4% | 39.0% | 0/12 |
+
+One-step MSE is in normalised units, rollout error in percent of system size.
+
+**The surrogate loses at every perturbation strength, and the two reasons are
+different:**
+
+- **Small delta is blocked by the model's own floor.** At `delta = 0.01` the prior is
+  wrong by `2.1e-07` — less than the model's error on the *exact* law (`1.6e-05`,
+  itself comparable to the benchmark's `4.2e-05`). The model cannot represent gravity
+  more precisely than its own approximation error, so as long as the missing physics
+  sits below that floor, adding the model only adds error. The hybrid roughly
+  reproduces the surrogate's error rather than the prior's, which is what an additive
+  error term looks like.
+- **Large delta is blocked by a failure to learn.** The model's own error grows
+  faster than the prior's deficit: `7.0e-05` → `1.6e-03` → `1.4e-01` as delta goes
+  `0.01` → `0.05` → `0.10`. It never catches up, so there is no window where it
+  helps. The `delta = 0` control is what makes this readable: the same architecture,
+  hyperparameters and data volume fit the Newtonian law to `1.6e-05`, so the failure
+  above is a failure to learn *this* law rather than a broken training run.
+
+The crossover the hybrid idea depends on — model error below prior error — does not
+occur anywhere in this sweep. A learned term would have to be accurate to roughly
+`1e-05` normalised against a law it has never seen, which this architecture does not
+achieve.
+
+**Caveats.** One force-law family (exponent only), one system, one seed per run, no
+hyperparameter search beyond 200 epochs. The planar-axis degeneracy noted below had to
+be floored inside this script, because dividing a near-zero axis by the eps the
+normaliser uses turns floating-point residue into the dominant loss term; that floor is
+local to this experiment and does not affect the checkpoint the benchmark uses. A
+negative result here constrains this model family, not surrogates as a field.
+
 ## Caveats
 
 - One trajectory, one system (the synthetic milestone system). These are not results
