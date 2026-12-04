@@ -1,8 +1,10 @@
 name: publish
 
-# Publishes to PyPI through trusted publishing: PyPI mints a short-lived OIDC
-# credential for this specific repository and workflow, so there is no API token
-# stored anywhere. One-time setup is on PyPI, not here -- see CONTRIBUTING.md.
+# Publishes to PyPI with a project-scoped API token held in the repository
+# secret `PYPI_API_TOKEN`. Trusted publishing (OIDC) was the first choice, but
+# PyPI rejected every exchange with `invalid-publisher`, so the workflow
+# authenticates with the token instead -- scoped to this one project, and
+# revocable from PyPI at any time. See CONTRIBUTING.md for the one-time setup.
 #
 # `workflow_dispatch` exists so an already-tagged release can be (re)published
 # after this workflow first lands, without having to cut a new release.
@@ -57,7 +59,7 @@ jobs:
       name: pypi
       url: https://pypi.org/p/learned-nbody-surrogate
     permissions:
-      id-token: write
+      contents: read
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -65,3 +67,5 @@ jobs:
           path: dist/
 
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}
