@@ -42,6 +42,12 @@ from nbody_surrogate.dataset import (
 )
 from nbody_surrogate.model import GNNSurrogate
 from nbody_surrogate.paths import simulated_dir
+from nbody_surrogate.power_law import (
+    kick_drift_kick,
+    power_law_accelerations,
+    power_law_trajectory,
+)
+from nbody_surrogate.power_law import rollout_error as power_law_rollout_error
 from nbody_surrogate.protocol import chronological_split
 from nbody_surrogate.training import train_gnn
 
@@ -55,58 +61,32 @@ def perturbed_accelerations(
     Here the denominator exponent becomes ``3 + delta``, so ``delta = 0`` is
     exactly the standard law and any other value is a physics the analytical
     prior cannot express.
+
+    The definition now lives in ``nbody_surrogate.power_law``, so that
+    ``scripts/learn_the_exponent.py`` fits an exponent against the same law
+    this script integrates.
     """
-    diff = positions[..., :, None, :] - positions[..., None, :, :]
-    distances = np.linalg.norm(diff, axis=-1)
-    n_bodies = positions.shape[-2]
-    diagonal = np.arange(n_bodies)
-    # A body does not act on itself: guard the zero distance, then null it out
-    # rather than raising it to a negative power.
-    safe = np.where(distances > 0.0, distances, 1.0)
-    inverse = safe ** -(3.0 + delta)
-    inverse[..., diagonal, diagonal] = 0.0
-    return -G * np.einsum("...ij,j,...ijk->...ik", inverse, masses, diff)
+    return power_law_accelerations(positions, masses, G, delta)
 
 
 def integrate(
     acc_fn, positions: np.ndarray, velocities: np.ndarray, dt: float, steps: int
 ) -> tuple[np.ndarray, np.ndarray]:
     """Kick-drift-kick, returning positions and velocities at every step."""
-    positions = positions.copy()
-    velocities = velocities.copy()
-    positions_hist = [positions.copy()]
-    velocities_hist = [velocities.copy()]
-    for _ in range(steps):
-        p_half = velocities + 0.5 * dt * acc_fn(positions, velocities)
-        positions = positions + dt * p_half
-        velocities = p_half + 0.5 * dt * acc_fn(positions, p_half)
-        positions_hist.append(positions.copy())
-        velocities_hist.append(velocities.copy())
-    return np.stack(positions_hist), np.stack(velocities_hist)
+    return kick_drift_kick(acc_fn, positions, velocities, dt, steps)
 
 
 def generate_perturbed(seed, delta: float, steps: int, G: float) -> dict:
     """Integrate the seed state under the perturbed law to make ground truth."""
-    masses = np.asarray(seed["masses"], dtype=float)
-    dt = float(seed["times"][1] - seed["times"][0])
-    acc = lambda p, v: perturbed_accelerations(p, masses, G, delta)  # noqa: E731
-    positions, velocities = integrate(
-        acc, seed["positions"][0], seed["velocities"][0], dt, steps
-    )
-    return {
-        "times": np.asarray(seed["times"][0] + dt * np.arange(steps + 1)),
-        "positions": positions,
-        "velocities": velocities,
-        "masses": masses,
-        "G": np.array(G),
-    }
+    return power_law_trajectory(seed, delta, steps, G)
 
 
-def rollout_error(
+def rollout_error(  # re-exported from nbody_surrogate.power_law
     acc_fn, positions0, velocities0, dt: float, horizon: int, truth, scale: float
 ) -> float:
-    predicted, _ = integrate(acc_fn, positions0, velocities0, dt, horizon)
-    return float(np.sqrt(((predicted - truth) ** 2).sum(axis=2).mean())) / scale
+    return power_law_rollout_error(
+        acc_fn, positions0, velocities0, dt, horizon, truth, scale
+    )
 
 
 def summarise(values: list[float]) -> dict[str, float]:

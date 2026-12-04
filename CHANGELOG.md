@@ -11,6 +11,15 @@ published measurements mean, not a change in an API contract.
 
 ### Added
 
+- Phase 13 — one-parameter exponent recovery. `nbody_surrogate.power_law` holds
+  `power_law_accelerations` (exact Newtonian at `delta = 0`), a single-scalar
+  `fit_power_law_exponent`, and a shared kick-drift-kick integrator plus rollout
+  error metric. `scripts/learn_the_exponent.py` refits the `3 + delta` exponent
+  of the perturbed law from accelerations alone and compares the fitted law with
+  the Newtonian prior over twelve starts. `scripts/perturbed_regime.py` now
+  imports those helpers instead of defining them; its Phase 12 numbers are
+  bit-identical.
+
 - Phase 12 — `geometry+pair` edge features. `dataset.build_edge_features` now
   builds either the original four-column `[dx, dy, dz, r]` layout or an extended
   one that appends `log10(r/scale)`, the source body's normalised log mass, and
