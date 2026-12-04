@@ -18,6 +18,7 @@ from .dataset import (
     load_trajectory,
     trajectory_to_graphs,
 )
+from .power_law import fit_power_law_exponent, power_law_accelerations
 from .sim import milestone_system, run_simulation
 
 __version__ = "0.2.0"
@@ -35,6 +36,8 @@ __all__ = [
     "trajectory_to_graphs",
     "milestone_system",
     "run_simulation",
+    "power_law_accelerations",
+    "fit_power_law_exponent",
     "__version__",
 ]
 
