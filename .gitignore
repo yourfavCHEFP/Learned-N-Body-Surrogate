@@ -139,6 +139,9 @@ results/*
 # Phase 13's exponent-recovery record, same reasoning.
 !results/phase13/
 !results/phase13/*.json
+# Phase 14's learned-exponent runs.
+!results/phase14/
+!results/phase14/*.json
 
 # Temporary experiment files
 tmp/
