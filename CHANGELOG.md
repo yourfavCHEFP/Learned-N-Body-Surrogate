@@ -11,6 +11,15 @@ published measurements mean, not a change in an API contract.
 
 ### Added
 
+- Audit remediation closed, row by row. `AUDIT_REPORT.md`'s status note is now
+  checked against the tree rather than restated: it names the two rows of §3 that
+  were never done instead of counting them as complete. The lockfile row is now
+  closed by a committed `uv.lock`, resolved from `pyproject.toml` alone, so the
+  project has one dependency definition and a reproducible environment. The
+  dataset-scope row (≥50 varied systems, split by system) remains open and is
+  carried as `README.md` limitation 4; generating it would move the Phase 1
+  headline numbers and is a phase of its own.
+
 - Phase 15 — varying exponents, and an honest answer about tracking. New laws in
   `nbody_surrogate.power_law`: `power_law_accelerations_per_body` (one exponent
   per source body), `power_law_scheduled_trajectory` and a `t0`-aware
