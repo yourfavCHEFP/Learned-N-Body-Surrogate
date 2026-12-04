@@ -129,6 +129,11 @@ class PowerLawSurrogate(nn.Module):
             build_mlp(hidden_dim, hidden_dim, hidden_dim, num_layers=2),
             nn.Linear(hidden_dim, 1),
         )
+        # A head that starts at exactly zero raw output starts at ``delta_init``
+        # exactly, which is what makes ``delta_span=0`` a usable "this model is
+        # the law" test. The output bias is a one-element tensor and so is
+        # already 0-dimensional, but the default init is not zero.
+        nn.init.zeros_(self.delta_head[-1].bias)
 
         # A distribution is accepted so ``delta_span=0`` + this is an exact
         # start at any per-body law, which is what the unit test that proves
