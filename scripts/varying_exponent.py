@@ -94,6 +94,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--layers", type=int, default=3)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--delta-span", type=float, default=0.25)
+    parser.add_argument(
+        "--head-skip",
+        action="store_true",
+        help="feed the exponent head the raw state and the encoder output too "
+        "(Phase 16); default is the Phase 13-15 wiring",
+    )
+    parser.add_argument(
+        "--freeze-backbone",
+        action="store_true",
+        help="train only the exponent head, keeping the backbone at its "
+        "initialisation; separates 'no route' from 'the optimiser will not "
+        "take the route' without ever showing the model the true exponent",
+    )
     parser.add_argument("--json", dest="json_path", default=None)
     return parser
 
@@ -243,7 +256,12 @@ def run(args, seed: dict, G: float, device: torch.device) -> dict:
             delta_init=start_delta,
             delta_span=args.delta_span,
             delta_mode=mode,
+            head_skip=args.head_skip,
         )
+        if args.freeze_backbone:
+            for name, parameter in model.named_parameters():
+                head = name.startswith("delta_head") or name.startswith("delta_out")
+                parameter.requires_grad_(head)
         began = time.perf_counter()
         train_gnn(
             model,
@@ -269,22 +287,37 @@ def run(args, seed: dict, G: float, device: torch.device) -> dict:
 
     # Tracking: what the model infers against what the truth was using. This is
     # the measurement Phase 14 could not make, because its exponent never moved.
-    sample = np.linspace(
-        int(split.test[0]), int(split.test[-1]), min(40, len(split.test))
-    ).astype(int)
-    tracking = {}
-    for mode in modes:
+    #
+    # The headline numbers are over the held-out block, because a surrogate that
+    # only tracks the states it was fitted on has not generalised. Phase 16 adds
+    # the in-sample block alongside them: the two answer different questions, and
+    # when only one of them is reported a model that tracks in-sample and
+    # extrapolates badly is indistinguishable from one that emits a constant.
+    def tracking_block(mode: str, indices: np.ndarray) -> dict[str, float]:
         inferred = np.stack(
-            [model_exponents(mode, positions[int(i)], velocities[int(i)]) for i in sample]
+            [model_exponents(mode, positions[int(i)], velocities[int(i)]) for i in indices]
         )
-        target = np.stack([np.asarray(describe(float(times[int(i)]))) for i in sample])
-        tracking[mode] = {
+        target = np.stack([np.asarray(describe(float(times[int(i)]))) for i in indices])
+        return {
             "mean_abs_error": float(np.mean(np.abs(inferred - target))),
             "max_abs_error": float(np.max(np.abs(inferred - target))),
             "predicted_first": float(inferred[0].mean()),
             "predicted_last": float(inferred[-1].mean()),
             "predicted_sd": float(inferred.std()),
+            "target_sd": float(target.std()),
         }
+
+    sample = np.linspace(
+        int(split.test[0]), int(split.test[-1]), min(40, len(split.test))
+    ).astype(int)
+    train_sample = np.linspace(
+        int(split.train[0]), int(split.train[-1]), min(40, len(split.train))
+    ).astype(int)
+    tracking = {}
+    for mode in modes:
+        stats = tracking_block(mode, sample)
+        stats["in_sample"] = tracking_block(mode, train_sample)
+        tracking[mode] = stats
 
     def prior(state, _velocities, _t):
         return power_law_accelerations(state, masses, G, 0.0)
@@ -357,13 +390,21 @@ def run(args, seed: dict, G: float, device: torch.device) -> dict:
         }
         print(f"  {name:20s}{diffs.mean() * 100:+.4f}%  better in {better}/{len(diffs)}")
 
-    print("\nInferred exponent against the one the truth used")
+    print("\nInferred exponent against the one the truth used (held-out states)")
     for mode, values in tracking.items():
         print(
             f"  {mode:6s}  mean |error| {values['mean_abs_error']:.2e}"
             f"  max {values['max_abs_error']:.2e}"
             f"  first {values['predicted_first']:.4f}"
             f"  last {values['predicted_last']:.4f}"
+            f"  sd {values['predicted_sd']:.2e} of {values['target_sd']:.2e}"
+        )
+        in_sample = values["in_sample"]
+        print(
+            f"  {'':6s}  in-sample: mean |error| {in_sample['mean_abs_error']:.2e}"
+            f"  first {in_sample['predicted_first']:.4f}"
+            f"  last {in_sample['predicted_last']:.4f}"
+            f"  sd {in_sample['predicted_sd']:.2e} of {in_sample['target_sd']:.2e}"
         )
     print(f"  fitted scalar (one number for the split): {fitted_delta:.4f}")
     if args.mode == "ramp":
