@@ -66,12 +66,18 @@ change in an API contract. To cut a release:
 
 4. Publishing to PyPI is automated by
    [`publish.yml`](.github/workflows/publish.yml), which runs on the release
-   being published. It uses **trusted publishing** — no API token is stored in
-   this repository or in GitHub secrets. The one-time setup lives on PyPI: under
-   *Publishing* for the project, add a trusted publisher naming this repository,
-   the workflow filename `publish.yml`, and the environment `pypi`. The workflow
-   can also be run manually from the Actions tab to publish an already-tagged
-   release.
+   being published. It authenticates with the repository secret
+   `PYPI_API_TOKEN` — a PyPI API token scoped to this one project, revocable
+   from the project's *Publishing* settings. The one-time setup is to create
+   such a token on PyPI and store it as an Actions secret named
+   `PYPI_API_TOKEN`. The workflow can also be run manually from the Actions tab
+   to publish an already-tagged release.
+
+   Trusted publishing (OIDC, no stored token) was tried first and is preferable
+   in principle; PyPI rejected the exchange with `invalid-publisher` on every
+   attempt, so the workflow uses the token instead. If a trusted publisher is
+   later registered and verified, drop the `password:` input and restore
+   `id-token: write` on the publishing job.
 
 ## Attribution
 
