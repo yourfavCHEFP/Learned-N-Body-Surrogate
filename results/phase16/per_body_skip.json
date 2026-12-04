@@ -1,0 +1,101 @@
+{
+  "mode": "per-body",
+  "delta0": 0.02,
+  "delta1": 0.18,
+  "body_deltas": [
+    0.06,
+    0.03,
+    0.0
+  ],
+  "system": "synthetic",
+  "epochs": 40,
+  "delta_fitted": 0.015732304225866852,
+  "tracking": {
+    "graph": {
+      "mean_abs_error": 0.02056504708714783,
+      "max_abs_error": 0.03169898077845573,
+      "predicted_first": 0.02831200323998928,
+      "predicted_last": 0.028301050886511803,
+      "predicted_sd": 3.532302343955962e-06,
+      "target_sd": 0.02449489742783178,
+      "in_sample": {
+        "mean_abs_error": 0.020496803959831594,
+        "max_abs_error": 0.031665089949965475,
+        "predicted_first": 0.02855520509183407,
+        "predicted_last": 0.028334910050034523,
+        "predicted_sd": 9.37837830861099e-05,
+        "target_sd": 0.02449489742783178
+      }
+    },
+    "node": {
+      "mean_abs_error": 0.020656826520959532,
+      "max_abs_error": 0.03437865473330021,
+      "predicted_first": 0.026962675154209137,
+      "predicted_last": 0.027062350884079933,
+      "predicted_sd": 0.0013984773540869355,
+      "target_sd": 0.02449489742783178,
+      "in_sample": {
+        "mean_abs_error": 0.020450917361925048,
+        "max_abs_error": 0.034926933646202085,
+        "predicted_first": 0.026091068983078003,
+        "predicted_last": 0.02686060220003128,
+        "predicted_sd": 0.002572264987975359,
+        "target_sd": 0.02449489742783178
+      }
+    }
+  },
+  "summaries": {
+    "newtonian prior": {
+      "mean": 3.110561576177138e-08,
+      "sd": 4.267703108204313e-09,
+      "ci95": 2.711587471946651e-09,
+      "n": 12
+    },
+    "fitted scalar": {
+      "mean": 2.093942505632554e-08,
+      "sd": 2.8787545229087034e-09,
+      "ci95": 1.8290856934547781e-09,
+      "n": 12
+    },
+    "oracle": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "ci95": 0.0,
+      "n": 12
+    },
+    "learned (graph)": {
+      "mean": 1.4142188171878907e-08,
+      "sd": 1.9418314546304894e-09,
+      "ci95": 1.2337891628135011e-09,
+      "n": 12
+    },
+    "learned (node)": {
+      "mean": 1.4742237440962277e-08,
+      "sd": 1.964476019284657e-09,
+      "ci95": 1.2481769297848928e-09,
+      "n": 12
+    }
+  },
+  "vs_prior": {
+    "fitted scalar": {
+      "mean_diff": -1.0166190705445832e-08,
+      "better_in": 12,
+      "n": 12
+    },
+    "oracle": {
+      "mean_diff": -3.110561576177138e-08,
+      "better_in": 12,
+      "n": 12
+    },
+    "learned (graph)": {
+      "mean_diff": -1.6963427589892467e-08,
+      "better_in": 12,
+      "n": 12
+    },
+    "learned (node)": {
+      "mean_diff": -1.63633783208091e-08,
+      "better_in": 12,
+      "n": 12
+    }
+  }
+}
