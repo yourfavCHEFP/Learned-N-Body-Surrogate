@@ -300,6 +300,7 @@ def trajectory_to_graphs(
     trajectory: Trajectory,
     normalizer: Normalizer | None = None,
     label_source: str = "analytic",
+    accelerations: np.ndarray | None = None,
 ) -> list[Data]:
     """
     Convert consecutive trajectory snapshots into one-step graph samples.
@@ -322,6 +323,12 @@ def trajectory_to_graphs(
                             already known exactly).
             "differenced" -- central difference of the recorded velocities, i.e.
                             the dynamics the integrator actually produced.
+        accelerations: explicit per-snapshot targets, shape ``(T, N, 3)``, used
+            instead of ``label_source`` when given. This is how a run whose
+            ground truth is *not* the closed-form Newtonian law supplies its
+            labels -- e.g. ``scripts/perturbed_regime.py``, where the truth is
+            a modified force law and the model must learn a term the prior
+            does not contain.
     """
     _require_torch()
     positions = trajectory["positions"]
@@ -335,14 +342,20 @@ def trajectory_to_graphs(
         raise ValueError("At least two snapshots are required to create targets")
 
     # Compute accelerations as targets, using THIS trajectory's own G.
-    if label_source == "analytic":
-        accelerations = compute_gravitational_accelerations(positions, masses, G=G)
-    elif label_source == "differenced":
-        accelerations = differenced_accelerations(velocities, times)
-    else:
+    if accelerations is None:
+        if label_source == "analytic":
+            accelerations = compute_gravitational_accelerations(positions, masses, G=G)
+        elif label_source == "differenced":
+            accelerations = differenced_accelerations(velocities, times)
+        else:
+            raise ValueError(
+                f"unknown label_source {label_source!r}; "
+                "use 'analytic' or 'differenced'"
+            )
+    elif accelerations.shape != positions.shape:
         raise ValueError(
-            f"unknown label_source {label_source!r}; "
-            "use 'analytic' or 'differenced'"
+            f"explicit accelerations must have shape {positions.shape}, "
+            f"got {accelerations.shape}"
         )
 
     edge_index = _complete_graph_edges(positions.shape[1])
