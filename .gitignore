@@ -132,6 +132,10 @@ results/
 results/*
 !results/*.json
 !results/*.md
+# Phase 12's sweep JSONs are the record of that measurement, one file per
+# (delta, edge layout) pair, so they stay traceable from a clean clone.
+!results/phase12/
+!results/phase12/*.json
 
 # Temporary experiment files
 tmp/

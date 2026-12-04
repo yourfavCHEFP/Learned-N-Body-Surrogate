@@ -33,8 +33,10 @@ import torch
 
 from nbody_surrogate.builders import state_to_graph
 from nbody_surrogate.dataset import (
+    EDGE_FEATURE_MODES,
     Normalizer,
     compute_gravitational_accelerations,
+    edge_feature_dim,
     load_trajectory,
     trajectory_to_graphs,
 )
@@ -125,6 +127,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--horizon", type=int, default=100, help="rollout length")
     parser.add_argument("--starts", type=int, default=12, help="number of rollout starts")
     parser.add_argument("--epochs", type=int, default=40, help="training epochs")
+    parser.add_argument(
+        "--edge-features",
+        choices=EDGE_FEATURE_MODES,
+        default="geometry",
+        help=(
+            "edge-feature layout: 'geometry' is the original four columns; "
+            "'geometry+pair' adds log radius, source mass and log pair kernel, "
+            "which make a modified radial exponent linear in the input"
+        ),
+    )
     parser.add_argument("--hidden", type=int, default=64)
     parser.add_argument("--layers", type=int, default=3)
     parser.add_argument("--seed", type=int, default=0)
@@ -179,9 +191,18 @@ def main(argv: list[str] | None = None) -> int:
         spread = np.asarray(getattr(normalizer, field), dtype=float)
         floor = 1e-3 * float(spread.max())
         setattr(normalizer, field, np.maximum(spread, floor))
-    graphs = trajectory_to_graphs(trajectory, normalizer, accelerations=truth_acc)
+    graphs = trajectory_to_graphs(
+        trajectory,
+        normalizer,
+        accelerations=truth_acc,
+        edge_features=args.edge_features,
+    )
 
-    model = GNNSurrogate(hidden_dim=args.hidden, num_mp_layers=args.layers)
+    model = GNNSurrogate(
+        hidden_dim=args.hidden,
+        num_mp_layers=args.layers,
+        edge_input_dim=edge_feature_dim(args.edge_features),
+    )
     began = time.perf_counter()
     train_gnn(
         model, graphs, split, epochs=args.epochs, device=device, seed=args.seed, label="gnn"
@@ -192,7 +213,15 @@ def main(argv: list[str] | None = None) -> int:
         return perturbed_accelerations(positions, masses, G, 0.0)
 
     def surrogate_normalised(positions, velocities):
-        graph = state_to_graph(positions, velocities, masses, normalizer, device, G)
+        graph = state_to_graph(
+            positions,
+            velocities,
+            masses,
+            normalizer,
+            device,
+            G,
+            edge_features=args.edge_features,
+        )
         with torch.no_grad():
             return np.asarray(model(graph))
 
@@ -304,6 +333,7 @@ def main(argv: list[str] | None = None) -> int:
         "steps": args.steps,
         "horizon": args.horizon,
         "epochs": args.epochs,
+        "edge_features": args.edge_features,
         "summaries": summaries,
         "one_step_mse": one_step,
         "one_step_mse_physical": one_step_physical,
