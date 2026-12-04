@@ -10,21 +10,27 @@ imported the moment someone actually accesses it, e.g. `nbody_surrogate.GNNSurro
 """
 
 from .dataset import (
+    EDGE_FEATURE_MODES,
     Normalizer,
+    build_edge_features,
     compute_gravitational_accelerations,
+    edge_feature_dim,
     load_trajectory,
     trajectory_to_graphs,
 )
 from .sim import milestone_system, run_simulation
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 # Re-exported names. Listing them explicitly keeps the eager imports above
 # from reading as dead code to linters; PEP 562's module `__getattr__` below
 # still serves the lazy attributes on attribute access.
 __all__ = [
+    "EDGE_FEATURE_MODES",
     "Normalizer",
+    "build_edge_features",
     "compute_gravitational_accelerations",
+    "edge_feature_dim",
     "load_trajectory",
     "trajectory_to_graphs",
     "milestone_system",

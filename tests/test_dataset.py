@@ -282,3 +282,72 @@ def test_accelerations_for_uses_stored_integrator_values(trajectory):
 def test_accelerations_for_rejects_unknown_source(trajectory):
     with pytest.raises(ValueError, match="unknown label source"):
         accelerations_for(trajectory, "mystery")
+
+
+@pytest.mark.unit
+def test_pair_edge_features_carry_the_exponent_signal():
+    """`geometry+pair` must expose what a changed radial exponent changes.
+
+    The extended columns exist for one reason: under a law whose radial
+    exponent is off by delta, the pair term is the Newtonian one times
+    r**(-delta), i.e. linear in log radius. This checks the layout, that the
+    log-radius column really is the log of the normalised separation, and that
+    the kernel column recovers G*m_source/r^2 up to its scale -- the three
+    claims the experiment in `scripts/perturbed_regime.py` relies on.
+    """
+    from nbody_surrogate.dataset import build_edge_features, edge_feature_dim
+
+    positions = np.array([[0.0, 0.0, 0.0], [3.0, 4.0, 0.0]])
+    masses = np.array([1.0, 2.0])
+    source = np.array([0, 1])
+    target = np.array([1, 0])
+    G = 4.0 * np.pi**2
+
+    spread = np.array([1.0, 1.0, 1.0])
+    normalizer = Normalizer(
+        mass_mean=0.0,
+        mass_std=1.0,
+        pos_mean=np.zeros(3),
+        pos_std=spread,
+        vel_mean=np.zeros(3),
+        vel_std=spread,
+        acc_mean=np.zeros(3),
+        acc_std=spread,
+    )
+
+    geometry = build_edge_features(positions, masses, source, target, normalizer, G)
+    extended = build_edge_features(
+        positions, masses, source, target, normalizer, G, "geometry+pair"
+    )
+
+    assert edge_feature_dim("geometry") == 4
+    assert edge_feature_dim("geometry+pair") == 7
+    assert extended.shape == (2, 7)
+    # The first four columns are untouched by the extra ones.
+    assert np.allclose(extended[:, :4], geometry)
+
+    # Separation is 5 in both directions, so log radius is the same for both
+    # edges: log10(5 / 1).
+    assert np.allclose(extended[:, 4], np.log10(5.0))
+
+    # Kernel column: log10(G * m_source / r**2) with a unit acceleration scale.
+    expected = np.log10(np.array([G * 2.0 / 25.0, G * 1.0 / 25.0]))
+    assert np.allclose(extended[:, 6], expected, rtol=1e-6)
+
+
+@pytest.mark.unit
+def test_unknown_edge_feature_mode_is_rejected():
+    from nbody_surrogate.dataset import build_edge_features, edge_feature_dim
+
+    with pytest.raises(ValueError, match="unknown edge feature mode"):
+        edge_feature_dim("geometry+velocity")
+    with pytest.raises(ValueError, match="unknown edge feature mode"):
+        build_edge_features(
+            np.zeros((2, 3)),
+            np.ones(2),
+            np.array([0]),
+            np.array([1]),
+            None,
+            1.0,
+            "geometry+velocity",
+        )

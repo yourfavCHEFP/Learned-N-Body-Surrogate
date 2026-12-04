@@ -9,12 +9,56 @@ published measurements mean, not a change in an API contract.
 
 ## [Unreleased]
 
-### Changed
+### Added
+
+- Phase 12 — `geometry+pair` edge features. `dataset.build_edge_features` now
+  builds either the original four-column `[dx, dy, dz, r]` layout or an extended
+  one that appends `log10(r/scale)`, the source body's normalised log mass, and
+  the log pair kernel, so a modified radial force law is linear in the input
+  rather than a power the network must discover. `builders.state_to_graph` and
+  `trajectory_to_graphs` share that one definition; `edge_feature_dim` gives the
+  width to pass as `GNNSurrogate(edge_input_dim=...)`. Default unchanged.
+
+### Fixed
+
+- `nbody_surrogate.__version__` now matches `pyproject.toml`.
 
 - Phase 4 — documentation and packaging. README restructured around reproducing
   the published numbers, `docs/index.html` rewritten from the measured results,
   and `CITATION.cff`, `CONTRIBUTING.md` and `CHANGELOG.md` added. The package
   ships `py.typed`.
+
+## [0.2.0] — 2026-12-04
+
+### Added
+
+- Phase 5 — provenance evidence: a checkpoint manifest (`scripts/checkpoint_manifest.py`)
+  and a direct measurement of the residual model's correction
+  (`scripts/measure_residual_correction.py`), which showed the documented
+  "near-zero correction" was inferred rather than observed.
+
+- Phase 6 — benchmark harness against velocity-Verlet
+  (`scripts/benchmark.py`, `docs/BENCHMARK.md`).
+
+- Phase 7 — multi-start statistics with t-based confidence intervals and paired
+  per-start comparisons.
+
+- Phase 9 — hybrid trust-region sweep over the blend weight `alpha`.
+
+- Phase 11 — perturbed-force-law regime (`scripts/perturbed_regime.py`),
+  measuring whether a learned term beats an approximate prior when the prior is
+  genuinely wrong.
+
+- `docs/MODEL_CARD.md`, `docs/PROVENANCE.md`, and a `publish` workflow.
+
+### Changed
+
+- Phase 8 — real-system pipeline: stored `G` is carried through validation
+  instead of a hardcoded `4*pi**2`, phases are seeded, the unconditional "ready"
+  message was replaced with a real check, and the duplicate `kepler_11` /
+  `kepler-11` files were consolidated.
+
+- Phase 10 — version 0.2.0; wheel and sdist verified to carry `py.typed`.
 
 ## [0.1.0] — 2026-12-03
 

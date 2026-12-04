@@ -111,3 +111,31 @@ def test_state_to_mlp_input_is_the_flattened_node_features(small_trajectory, nor
 
     assert flat.shape == (1, 3 * 7)
     assert torch.allclose(flat[0], graph.x.flatten(), atol=1e-6)
+
+
+@pytest.mark.unit
+def test_extended_edge_features_match_between_builder_and_dataset(
+    small_trajectory, normalizer
+):
+    """The rollout builder must reproduce the training layout exactly.
+
+    Same drift guard as the geometry case, for `geometry+pair`: a rollout that
+    built six or eight columns, or ordered them differently, would feed the
+    checkpoint a different model input without any error being raised.
+    """
+    graphs = trajectory_to_graphs(
+        small_trajectory, normalizer=normalizer, edge_features="geometry+pair"
+    )
+    graph = state_to_graph(
+        small_trajectory["positions"][0],
+        small_trajectory["velocities"][0],
+        small_trajectory["masses"],
+        normalizer,
+        torch.device("cpu"),
+        small_trajectory["G"],
+        edge_features="geometry+pair",
+    )
+
+    assert graph.edge_attr.shape == (6, 7)
+    assert torch.equal(graph.edge_index, graphs[0].edge_index)
+    assert torch.allclose(graph.edge_attr, graphs[0].edge_attr, atol=1e-6)
