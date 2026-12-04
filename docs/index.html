@@ -147,6 +147,7 @@
       <tr><td>14</td><td>Can a network infer it per state?</td><td>Beats the prior in 12/12 starts; matches the offline fit, does not beat it</td></tr>
       <tr><td>15</td><td>Does it track a <code>δ</code> that moves?</td><td><strong>No</strong> — emits a constant against a ramp <code>0.02 → 0.18</code></td></tr>
       <tr><td>16</td><td>Does giving the head a route to the state fix it?</td><td><strong>Half</strong> — the exponent now varies, but the rollout worsens <code>0.57% → 0.81%</code></td></tr>
+      <tr><td>17</td><td>Does it generalise to systems it has never seen?</td><td><strong>No</strong> — 50 systems, split by system, 0 of 12 held-out systems beat the Newtonian prior</td></tr>
     </tbody>
   </table>
   <div class="note">
@@ -157,7 +158,10 @@
       express a moving exponent, and training still selects a field that does not
       follow the ramp. That is a conditioning problem in the objective, not an
       architecture limit, and it is recorded as a negative result rather than
-      smoothed over.
+      smoothed over. Phase 17 answers the oldest open limitation the same way: on a
+      generated 50-system distribution, split by system, no held-out system is better
+      served by either learned model than by the analytic prior — and the plain MLP
+      beats the GNN on both metrics, which is not the result the architecture implies.
     </p>
   </div>
 

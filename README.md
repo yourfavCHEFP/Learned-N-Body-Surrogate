@@ -386,9 +386,12 @@ planned (AUDIT_REPORT F15).
 3. **HNN figure is pre-Phase-1.** The 10.68% drift quoted in Phase 9 was measured with an
    explicit-Euler rollout. Rollout and training now use kick-drift-kick and
    central-difference `dp/dt`, but the HNN has not been re-measured.
-4. **Cross-system generalisation is poor** and was measured under the old protocol
-   (`evaluate_generalization.py`, `generate_varied_systems.py` are not on the Phase 1
-   protocol).
+4. **Cross-system generalisation is poor, now measured on a generated distribution.**
+   Phase 17 generates 50 systems from a seeded family and splits **by system**
+   (30/8/12). Neither the GNN nor the MLP beats the Newtonian prior on any of the 12
+   held-out systems: rollout error at 0.6 yr is `1.4e-01` (GNN) and `7.8e-02` (MLP)
+   against the prior's `1.7e-03`. The plain MLP is better than the GNN on both metrics,
+   which is itself a finding. See `docs/BENCHMARK.md`, Phase 17.
 5. **Long-horizon divergence.** Both learned models depart sharply from the reference
    within ~250 steps. This is expected for chaotic systems but is not quantified here.
 6. **Formatting is not enforced.** `ruff format --check` would still change 45 files; only
