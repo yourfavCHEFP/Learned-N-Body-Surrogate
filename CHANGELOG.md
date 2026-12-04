@@ -20,7 +20,12 @@ published measurements mean, not a change in an API contract.
 
   Result: neither model beats the prior on any of the 12 held-out systems — rollout error
   at 0.6 yr is `1.39e-01` (GNN, 150 epochs) and `7.81e-02` (MLP) against `1.71e-03` for
-  the prior — and the plain MLP is better than the GNN on both metrics at both budgets.
+  the prior. The GNN's larger deficit is overfitting across systems, not architecture: at
+  40 epochs it scores `1.07e-03` on its training systems — below the prior's own floor —
+  against `1.73e-02` held out, and at `lr = 2e-3` it reaches `4.13e-03` held out,
+  outperforming the MLP on one-step error while still losing the rollout at `1.01e-01`.
+  An earlier draft of this entry claimed the plain MLP beat the GNN outright; that was a
+  single-learning-rate artefact and is withdrawn.
   This closes audit limitation 4 with a measured negative rather than a caveat. Numbers,
   the metric bug found while producing them, and the caveats are in `docs/BENCHMARK.md`
   Phase 17; `README.md` limitation 4 and the audit's remediation note are updated to
