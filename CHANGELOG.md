@@ -11,6 +11,27 @@ published measurements mean, not a change in an API contract.
 
 ### Added
 
+- Phase 16 — a state-dependent route for the exponent, and what it does and does not
+  fix. `PowerLawSurrogate(head_skip=True)` prepends the raw node features and the
+  node encoder's output to the message-passed embedding that `delta_head` reads;
+  `scripts/varying_exponent.py` gains `--head-skip` and `--freeze-backbone`, and now
+  reports the inferred exponent separately over held-out and training states instead
+  of over the held-out block alone.
+
+  Measured on the same ramp, seed and epoch count as Phase 15: the head stops emitting
+  a constant (in-sample spread `2.2e-02` against a `3.3e-02` target, from `2.2e-06`),
+  but does not become correct — in-sample tracking error is `3.28e-02` against
+  `2.88e-02` without the skip, held-out error `1.32e-01` against `9.56e-02`, and the
+  rollout metric this repository publishes worsens from `0.57%` to `0.81%`. Freezing
+  the backbone raises the spread further without lowering the error. Per-body node
+  mode goes from a spread of `1.8e-05` to `2.6e-03` against a `2.45e-02` target and
+  still does not track.
+
+  So the Phase 15 conclusion is narrowed rather than overturned: the route was
+  missing, and supplying it makes the head vary, but training still does not select
+  the true exponent field. `head_skip` is therefore off by default — it is a
+  diagnostic arm, not an improvement on the published metric.
+
 - Audit remediation closed, row by row. `AUDIT_REPORT.md`'s status note is now
   checked against the tree rather than restated: it names the two rows of §3 that
   were never done instead of counting them as complete. The lockfile row is now
