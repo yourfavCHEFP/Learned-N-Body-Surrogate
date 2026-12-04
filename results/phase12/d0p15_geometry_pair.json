@@ -1,0 +1,47 @@
+{
+  "delta": 0.15,
+  "steps": 2000,
+  "horizon": 100,
+  "epochs": 200,
+  "edge_features": "geometry+pair",
+  "summaries": {
+    "newtonian prior": {
+      "mean": 0.002571291022604703,
+      "sd": 0.00017332635381627596,
+      "ci95": 0.00011012705374534833,
+      "n": 12
+    },
+    "hybrid a=0.5": {
+      "mean": 0.029882079435477212,
+      "sd": 0.004221526943304401,
+      "ci95": 0.0026822483386774137,
+      "n": 12
+    },
+    "surrogate": {
+      "mean": 0.04634117187528061,
+      "sd": 0.01976679915517789,
+      "ci95": 0.012559309677991773,
+      "n": 12
+    }
+  },
+  "one_step_mse": {
+    "newtonian prior": 7.064028919532545e-06,
+    "surrogate": 0.0034785376807436675
+  },
+  "one_step_mse_physical": {
+    "newtonian prior": 0.0018273510987829216,
+    "surrogate": 0.9000026175544029
+  },
+  "vs_prior": {
+    "hybrid a=0.5": {
+      "mean_diff": 0.027310788412872503,
+      "better_in": 0,
+      "n": 12
+    },
+    "surrogate": {
+      "mean_diff": 0.04376988085267591,
+      "better_in": 0,
+      "n": 12
+    }
+  }
+}

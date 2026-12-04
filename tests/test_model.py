@@ -105,22 +105,36 @@ def test_gnn_is_permutation_equivariant():
 
 
 def test_gnn_reads_the_mass_feature():
-    """Doubling the mass column must change the prediction (and stay finite)."""
+    """The mass column must reach the prediction, not be dropped on the way.
+
+    This asserts the *gradient* is non-zero rather than that a doubled column
+    moves the output by more than `allclose`'s tolerance. On an untrained
+    network those are not the same claim: random initialisation can leave the
+    mass column's effect around 1e-7 (a CI run on py3.12 produced outputs that
+    agreed to four decimals), so the output-difference form failed for reasons
+    that say nothing about whether the feature is wired in. A non-zero gradient
+    is the architectural fact this test is meant to protect -- a dropped or
+    mis-sliced column gives exactly zero.
+    """
+    torch.manual_seed(0)
     model = GNNSurrogate(hidden_dim=16, num_mp_layers=2).eval()
     data = make_graph(3)
+
+    x = data.x.clone().requires_grad_(True)
+    out = model(Data(x=x, edge_index=data.edge_index, edge_attr=data.edge_attr))
+    mass_gradient = torch.autograd.grad(out.sum(), x)[0][:, 0]
+
+    assert torch.isfinite(out).all()
+    assert mass_gradient.abs().max() > 0.0
 
     scaled = Data(
         x=torch.cat([data.x[:, :1] * 2.0, data.x[:, 1:]], dim=1),
         edge_index=data.edge_index,
         edge_attr=data.edge_attr,
     )
-
     with torch.no_grad():
-        base = model(data)
         doubled = model(scaled)
-
     assert torch.isfinite(doubled).all()
-    assert not torch.allclose(base, doubled)
 
 
 def test_residual_requires_a_prior():

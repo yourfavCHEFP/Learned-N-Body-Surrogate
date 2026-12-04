@@ -120,6 +120,10 @@ class Normalizer:
         two positions, so they're already centered near zero by construction
         -- we scale (don't re-center) them by the position spread. Distance
         is scaled by the mean per-axis position spread.
+
+        Only the four geometric columns are handled here; the extra columns
+        of `geometry+pair` are built already scaled in `build_edge_features`
+        and passed through untouched (see that function).
         """
         rel_pos = edge_features[..., :3] / self.pos_std
         dist_scale = float(np.mean(self.pos_std))
@@ -296,11 +300,95 @@ def _complete_graph_edges(n_bodies: int):
     return torch.from_numpy(np.stack((source[mask], target[mask]))).long()
 
 
+#: Edge-feature layouts this package can build. ``geometry`` is the original
+#: four-column layout ([dx, dy, dz, r]); ``geometry+pair`` appends three
+#: columns that make a modified radial force law expressible rather than
+#: something the network has to discover from raw distances alone (see
+#: ``build_edge_features``).
+EDGE_FEATURE_MODES = ("geometry", "geometry+pair")
+
+_EDGE_FEATURE_DIMS = {"geometry": 4, "geometry+pair": 7}
+
+
+def edge_feature_dim(mode: str) -> int:
+    """Number of edge-feature columns for ``mode``; feed this to ``GNNSurrogate``."""
+    if mode not in _EDGE_FEATURE_DIMS:
+        raise ValueError(
+            f"unknown edge feature mode {mode!r}; use one of {EDGE_FEATURE_MODES}"
+        )
+    return _EDGE_FEATURE_DIMS[mode]
+
+
+def build_edge_features(
+    positions: np.ndarray,
+    masses: np.ndarray,
+    source: np.ndarray,
+    target: np.ndarray,
+    normalizer: Normalizer | None,
+    G: float,
+    mode: str = "geometry",
+) -> np.ndarray:
+    """Edge features for the directed pairs ``(source, target)``.
+
+    The one definition shared by ``trajectory_to_graphs`` (batch training) and
+    ``builders.state_to_graph`` (autoregressive rollout), so a rollout cannot
+    encode a different model input than the checkpoint was trained on.
+
+    ``geometry`` columns are ``[dx, dy, dz, r]`` -- the relative position from
+    source to target and its length.
+
+    ``geometry+pair`` appends three dimensionless columns describing the pair's
+    contribution to the target's acceleration:
+
+    4. ``log10(r / mean(pos_std))``
+    5. the normalised log mass of the source
+    6. ``log10(G * m_source / r**2 / mean(acc_std))``
+
+    Under a radial law whose exponent is off by ``delta``, the true pair term is
+    the Newtonian one times ``r**(-delta)``, i.e. *linear* in column 4. A
+    distance-only edge has to synthesise a negative power from a raw radius,
+    which is exactly the part a small MLP struggles to represent; these columns
+    put the answer one linear map away. ``delta = 0`` leaves the extra columns
+    informative but redundant with plain gravity, so a control run checks that
+    they do not by themselves change the outcome.
+
+    Column 6 needs ``G``; it is ``-inf``-safe because a zero separation is
+    replaced by the position scale before the log is taken.
+    """
+    if mode not in _EDGE_FEATURE_DIMS:
+        raise ValueError(
+            f"unknown edge feature mode {mode!r}; use one of {EDGE_FEATURE_MODES}"
+        )
+
+    relative = positions[target] - positions[source]
+    distances = np.linalg.norm(relative, axis=1, keepdims=True)
+    geometry = np.concatenate([relative, distances], axis=1)
+    if normalizer is not None:
+        geometry = normalizer.normalize_edge_features(geometry)
+    if mode == "geometry":
+        return geometry
+
+    if normalizer is None:
+        raise ValueError(
+            "edge_features='geometry+pair' needs a fitted Normalizer to scale "
+            "the extra columns"
+        )
+    dist_scale = float(np.mean(normalizer.pos_std))
+    acc_scale = float(np.mean(normalizer.acc_std))
+    separation = np.where(distances[:, 0] > 0.0, distances[:, 0], dist_scale)
+    log_radius = np.log10(separation / dist_scale)[:, None]
+    log_source_mass = normalizer.normalize_mass(masses)[target][:, None]
+    pair_kernel = G * masses[target] / separation**2
+    log_kernel = np.log10(pair_kernel / acc_scale + 1e-30)[:, None]
+    return np.concatenate([geometry, log_radius, log_source_mass, log_kernel], axis=1)
+
+
 def trajectory_to_graphs(
     trajectory: Trajectory,
     normalizer: Normalizer | None = None,
     label_source: str = "analytic",
     accelerations: np.ndarray | None = None,
+    edge_features: str = "geometry",
 ) -> list[Data]:
     """
     Convert consecutive trajectory snapshots into one-step graph samples.
@@ -329,6 +417,12 @@ def trajectory_to_graphs(
             labels -- e.g. ``scripts/perturbed_regime.py``, where the truth is
             a modified force law and the model must learn a term the prior
             does not contain.
+        edge_features: edge-feature layout, one of ``EDGE_FEATURE_MODES``.
+            ``"geometry"`` (default) is the original four-column
+            ``[dx, dy, dz, r]`` layout every existing checkpoint was trained
+            with; ``"geometry+pair"`` appends the pair columns added in
+            ``build_edge_features``. The corresponding ``GNNSurrogate`` must be
+            built with ``edge_input_dim=edge_feature_dim(edge_features)``.
     """
     _require_torch()
     positions = trajectory["positions"]
@@ -385,12 +479,10 @@ def trajectory_to_graphs(
 
         # Edge features: relative position vectors (RAW positions -- edge
         # geometry should reflect true relative displacement, then get its
-        # own scaling below).
-        relative_positions = pos_t[target] - pos_t[source]
-        distances = np.linalg.norm(relative_positions, axis=1, keepdims=True)
-        edge_features = np.concatenate([relative_positions, distances], axis=1)
-        if normalizer is not None:
-            edge_features = normalizer.normalize_edge_features(edge_features)
+        # own scaling below), shared with the rollout builder.
+        edge_features_array = build_edge_features(
+            pos_t, masses, source, target, normalizer, float(G), edge_features
+        )
 
         graphs.append(
             Data(
@@ -408,7 +500,7 @@ def trajectory_to_graphs(
                 # real ephemeris data with real observational structure).
                 a_prior=torch.from_numpy(targets).float(),
                 edge_index=edge_index,
-                edge_attr=torch.from_numpy(edge_features).float(),
+                edge_attr=torch.from_numpy(edge_features_array).float(),
                 time=torch.tensor(times[index], dtype=torch.float32),
                 delta_t=torch.tensor(
                     times[index + 1] - times[index], dtype=torch.float32
