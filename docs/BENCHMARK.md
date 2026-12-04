@@ -372,11 +372,48 @@ would push different bodies apart in the absence of a driving gradient
 difference. "Does not track under this training setup" is the measured claim;
 "cannot track" is not.
 
-A real dynamical cause is also plausible and untested: on any given trajectory
-the exponent mostly trades off against the masses and the initial conditions, so
-a single constant explains the accelerations almost as well as the true varying
-law. The oracle column shows the residual a correct varying law *would* remove;
-nothing here isolates how much of it a per-state model could in principle reach.
+A dynamical explanation was the obvious one to reach for — that on a given
+trajectory the exponent trades off against the masses and initial conditions, so
+a constant explains the accelerations almost as well as the true varying law.
+**That is measurably false, and it is worth saying so plainly.** Two direct
+measurements:
+
+- Fitting one scalar per snapshot to the truth's accelerations recovers the true
+  exponent at *every* snapshot (at k = 0, 100, …, 2000 the best-fit `delta`
+  equals the scheduled one to three decimals, with residual MSE `0`). A
+  per-state exponent is perfectly identifiable from this data.
+- In the model's own normalised MSE, the true per-state law scores `0.000e+00`
+  and the best constant scores `3.170e-06`. A head that tracked would be
+  strictly better than the one that collapses.
+
+So the data is not the obstacle and the loss is not the obstacle. The obstacle is
+in the model. Three further measurements locate it:
+
+- **The head cannot represent the target even when handed it directly.** Taking
+  the backbone's pre-computed embeddings and fitting only `delta_head` to the
+  oracle per-state exponents, the loss plateaus at `2.133e-03` and the output is a
+  constant with spread `0.0000` against a target spread of `0.0323`.
+- **The head's input has no usable signal.** Over the whole trajectory the
+  embedding varies by a median `1.09e-04` per column against a row norm of
+  `0.577` — a ratio of `1.9e-04`. A least-squares regression of trajectory index
+  on the embedding gives `R² = -1167`, i.e. far worse than predicting the mean.
+- **The gradient agrees.** At the constant solution the bias gets `4.5e-05` while
+  `delta_head`'s input weights get `2.3e-06`, falling to `6e-11` at the
+  backbone — five orders of magnitude smaller. Widening the bound eightfold does
+  not change the picture.
+
+The cause is structural, not just optimisation. `delta_head` is a `Linear` on a
+mean-pooled embedding that the message passing has compressed almost to a point.
+It is the only route by which any state information could reach the exponent, so
+once that signal is at `1e-04` there is nothing for the head to vary with, and the
+bias is the only parameter that moves. The model cannot track a varying exponent
+by construction, which also explains the flat `2.3e-07` spread Phase 14 reported
+and read as a constant truth rather than as a crippled input path.
+
+That this survives as a real result rather than a bug report is the point: the
+Phase 14 conclusion — the architecture reaches the right answer on a constant law
+and cannot do better than the offline estimator — stands, and now has a mechanism
+attached to it.
 
 ## Caveats
 
