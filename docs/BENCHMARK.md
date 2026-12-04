@@ -236,6 +236,49 @@ The GNN's numbers in this section are quoted from `results/phase12/`; nothing he
 retrains it. The comparison is between two closed-form laws that happen to be evaluated
 by the same rollout harness.
 
+## Putting the exponent inside the model
+
+The Phase 13 fit is handed the whole training split; a surrogate has to produce
+an exponent from one snapshot. `PowerLawSurrogate` does the second thing: a
+graph backbone reads the state, pools to a single scalar, and the power law is
+then applied exactly at that scalar. Its hypothesis class is the constrained one
+of Phase 13, but the parameter is inferred per state rather than fitted offline.
+
+| delta | fitted | learned | learned sd | prior rollout | fitted rollout | learned rollout | learned wins |
+|---|---|---|---|---|---|---|---|
+| 0.01 | 0.010000 | 0.010000 | 4.7e-07 | 0.1078% | 2.81e-06% | 4.87e-06% | 12/12 |
+| 0.05 | 0.049998 | 0.050001 | 2.8e-07 | 0.4888% | 1.43e-05% | 8.15e-06% | 12/12 |
+| 0.10 | 0.099996 | 0.099999 | 2.8e-07 | 1.1003% | 3.70e-05% | 1.24e-05% | 12/12 |
+| 0.20 | 0.199991 | 0.200011 | 2.5e-06 | 0.1448% | 6.99e-06% | 7.48e-06% | 12/12 |
+
+Forty epochs, ten seconds per perturbation strength. The head also recovers the
+exponent when it does not start near it: initialised at `-0.10` for a truth of
+`0.10` it lands on `0.099982` (12/12 over the prior), and initialised at `0.25`
+it lands on `0.100001` (12/12).
+
+**The reading.** A generic graph network with the same backbone and the same
+data loses to the prior at every one of these strengths; the same network,
+constrained to emit one number instead of three accelerations per body, wins at
+every one. The difference is not capacity or data — it is that the second model
+cannot express a force law of the wrong shape. That is the inductive-bias
+conclusion Phase 12 pointed at and Phase 13 supported, now demonstrated with the
+network still in the loop.
+
+**What it does not show.** Three things, and they bound the claim:
+
+- The hypothesis class is correct by construction, and both `delta_init = 0` and
+  the reachable interval `|delta| <= 0.25` encode prior knowledge that the truth
+  is a small perturbation of Newtonian gravity. This is a diagnostic of what the
+  architecture *can* learn, not a method for unknown physics.
+- The learned exponent is essentially constant across held-out states (sd ~2e-7),
+  which is correct here — the truth is constant — but means nothing in this table
+  tests *per-state* inference. Whether the head tracks a state-dependent law is
+  untested.
+- It matches the Phase 13 fit rather than beating it on rollout
+  (`1.24e-05%` against `3.70e-05%` at `delta = 0.10`, both at roundoff against
+  the prior's `1.1%`). Nothing here suggests the network adds accuracy over the
+  offline estimator; it shows it can reach the same answer from a single state.
+
 ## Caveats
 
 - One trajectory, one system (the synthetic milestone system). These are not results

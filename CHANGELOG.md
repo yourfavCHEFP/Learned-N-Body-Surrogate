@@ -11,6 +11,14 @@ published measurements mean, not a change in an API contract.
 
 ### Added
 
+- Phase 14 — `PowerLawSurrogate`: a graph backbone that predicts the power-law
+  exponent per state and applies the law exactly, so the model's only free
+  physics is the one number Phase 13 fitted offline. In `BENCHMARK.md` it beats
+  the Newtonian prior in 12/12 starts at every perturbation strength tested,
+  where the unconstrained surrogate lost at all of them.
+  `scripts/learned_exponent_surrogate.py` runs the three-way comparison
+  (prior / fitted exponent / learned exponent).
+
 - Phase 13 — one-parameter exponent recovery. `nbody_surrogate.power_law` holds
   `power_law_accelerations` (exact Newtonian at `delta = 0`), a single-scalar
   `fit_power_law_exponent`, and a shared kick-drift-kick integrator plus rollout
