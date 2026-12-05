@@ -160,8 +160,10 @@
       architecture limit, and it is recorded as a negative result rather than
       smoothed over. Phase 17 answers the oldest open limitation the same way: on a
       generated 50-system distribution, split by system, no held-out system is better
-      served by either learned model than by the analytic prior — and the plain MLP
-      beats the GNN on both metrics, which is not the result the architecture implies.
+      served by either learned model than by the analytic prior. The GNN's extra deficit
+      turned out to be overfitting across systems — it fits its own training systems
+      below the prior's floor — rather than the message-passing architecture telling us
+      anything about the physics.
     </p>
   </div>
 
