@@ -183,6 +183,7 @@ def main() -> int:
     parser.add_argument("--epsilon", type=float, default=0.5, help="softening length")
     parser.add_argument("--lam", type=float, default=None, help="Yukawa screening")
     parser.add_argument("--residual-scale", type=float, default=1.0)
+    parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--seed", type=int, default=18)
     parser.add_argument("--json", dest="json_path", default=None)
     args = parser.parse_args()
@@ -307,6 +308,7 @@ def main() -> int:
             combined,
             split,
             epochs=args.epochs,
+            lr=args.lr,
             device=device,
             seed=args.seed,
             label=name,
@@ -376,6 +378,7 @@ def main() -> int:
         "epsilon": args.epsilon,
         "lam": args.lam,
         "residual_scale": args.residual_scale,
+        "lr": args.lr,
         "seed": args.seed,
         "prior_misspecification": misspecification,
         "split": {

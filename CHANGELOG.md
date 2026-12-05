@@ -18,10 +18,15 @@ published measurements mean, not a change in an API contract.
   an equally-trained plain GNN at 23% (`ε = 0.5`) and 63% (`ε = 1.0`) prior
   misspecification.
 
-  Result: the residual model beats the prior on 10 of 12 held-out systems and halves its
-  one-step error at `ε = 0.5`, but recovers only 46% of the available correction energy,
-  falling to 4% at `ε = 1.0`. The plain GNN reaches `3.36e-04` one-step error against the
-  residual arm's `5.94e-02` — a near-miss prior is worse than no prior. This closes audit
+  Result: the residual model beats the prior on 10 of 12 held-out systems, but the plain
+  GNN reaches `3.36e-04` one-step error against the residual arm's `5.94e-02` — a
+  near-miss prior is worse than no prior. A follow-up sweep
+  (`scripts/sweep_misspecified_prior.py`, `results/phase18/sweep-eps050.json`) over
+  `lr` × `residual_scale` finds a residual configuration 5.4× better than the one first
+  reported (`1.10e-02`), still 37× behind the plain arm. The same sweep exposed a
+  reproducibility gap: re-running the identical command with the identical seed moved the
+  residual arm's error by 5.4× and its recovered correction from 46% to 113%, so every
+  residual figure here is a single draw. The ordering survives that; the magnitudes do not. This closes audit
   limitation 1 with a measured negative: the residual-on-analytic-prior design is, on this
   evidence, the obstacle to capturing unmodelled physics rather than the route to it.
   The `ε = 0` control confirms the harness: the prior is exact to `9e-17` there, the
