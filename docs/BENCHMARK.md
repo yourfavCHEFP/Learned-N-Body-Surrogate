@@ -580,3 +580,105 @@ should be re-read with that failure mode in mind.
   sweep, not a tuning protocol. It is strong enough to withdraw the MLP-over-GNN claim;
   it is not strong enough to assert the reverse one. A seeded sweep is the honest way to
   settle the ranking, and it has not been run.
+
+## What happens when the prior is the wrong law? (Phase 18)
+
+Limitation 1 in `README.md` said the analytic prior equals the target on this dataset, so
+a residual model has nothing to learn, and that supplying a target the prior cannot
+express was still open. This section supplies one.
+
+The same fifty systems are integrated under a **soft-Yukawa** pair law,
+
+    a_i = -G Σ_j m_j (r_ij / |r_ij|) e^(-|r_ij|/λ) / (|r_ij|² + ε²)^(3/2)
+
+with `λ = ∞` and softening length `ε` as the control knob. At `ε = 0` the expression is
+algebraically the Newtonian law and the dataset is Phase 17 again; as `ε` grows the true
+force departs from what the prior can express. Misspecification is measured as the RMS
+relative difference between the perturbed and Newtonian accelerations over the whole
+training set: **23%** at `ε = 0.5` and **63%** at `ε = 1.0`. The prior, the residual GNN
+and a plain GNN see identical graphs, identical labels (the true, perturbed acceleration)
+and identical splits; the only difference is whether the prior is added as a backbone.
+
+The residual arm is only a residual arm if `a_prior` is the *formula* rather than a copy
+of the label. It was a copy until this phase, which is invisible on Newtonian data and
+degenerate here: `a_prior == y` leaves a residual model nothing to correct by
+construction. `trajectory_to_graphs` now recomputes the prior from the states, and
+`tests/test_perturbed_law.py` pins the distinction.
+
+| `ε` | Prior misspec. | Arm | One-step MSE | × prior | Rollout @ 60 steps | Prior rollout | Systems beaten |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 0 (control) | `9e-17` | prior | `0.00e+00` | 1.00 | `5.37e-17` | — | — |
+| 0 (control) | `9e-17` | residual | `6.18e-12` | n/a | `3.61e-06` | `5.37e-17` | 0 / 12 |
+| 0 (control) | `9e-17` | plain | `4.61e-03` | n/a | `8.44e-02` | `5.37e-17` | 0 / 12 |
+| 0.5 | 23% | prior | `1.16e-01` | 1.00 | `1.57e-01` | — | — |
+| 0.5 | 23% | residual | `5.94e-02` | 0.51 | `1.10e-01` | `1.57e-01` | 10 / 12 |
+| 0.5 | 23% | plain | `3.36e-04` | 0.003 | `7.25e-03` | `1.57e-01` | 10 / 12 |
+| 1.0 | 63% | prior | `5.82e-01` | 1.00 | `3.12e-01` | — | — |
+| 1.0 | 63% | residual | `5.08e-01` | 0.87 | `2.78e-01` | `3.12e-01` | 8 / 12 |
+| 1.0 | 63% | plain | `1.91e-04` | 0.0003 | `2.01e-03` | `3.12e-01` | 12 / 12 |
+
+Runs: `results/phase18/eps000.json` (control), `eps050.json` and `eps100.json`. Reproduce
+with
+
+```
+python scripts/misspecified_prior.py --epsilon 0.5 --json results/phase18/eps050.json
+```
+
+**The `ε = 0` row is the control and it earns its place.** With `λ = ∞` and no softening,
+the generated truth is Newtonian to machine precision (`9e-17` relative deviation), so the
+prior is exact and no model can beat it — and none does, on any of the 12 systems. Two
+things follow that no amount of prose could establish on its own. The perturbed-law
+integrator and the dataset are consistent, because an exact prior means the labels and the
+formula agree to `1e-16`; and the residual architecture does not vandalise a correct prior,
+since the residual arm stays within `6e-12` one-step and `3.6e-06` rollout of an answer it
+cannot improve on. Phase 17's "nothing beats the prior" is therefore a property of the data
+and the models, not of this harness.
+
+**The residual model does learn, and it learns the wrong thing.** At `ε = 0.5` it beats
+the prior on 10 of 12 held-out systems and halves its one-step error — the first arm in
+this repository to beat the Newtonian prior anywhere. But it recovers only **46%** of the
+available correction energy, and at `ε = 1.0`, where three times as much correction is
+needed, it recovers **4%**. The harder the prior is wrong, the less of the error the
+residual learns to absorb.
+
+**A model with no prior at all simply wins.** The plain GNN, trained identically,
+reaches `3.36e-04` one-step at `ε = 0.5` — two orders of magnitude below the residual arm
+and 340× below the prior. It is not correcting anything; it has learned the perturbed law
+from 30 systems outright, and on the held-out 12 it is within a factor of 10 of the
+prior's performance on Newtonian data in Phase 17 (`1.71e-03`).
+
+**What that says about the backbone.** A residual connection is a strong prior on *where
+the function lives*. When the provided law is right, that prior is worth everything — no
+learned model in Phases 1–17 came close to it, and the control row above shows the
+residual arm preserving it. When the provided law is wrong by 23%, the backbone drags a
+competent function approximator down by two orders of magnitude relative to the same
+architecture with the backbone removed. Providing a near-miss prior is worse than
+providing none.
+
+The one thing the residual arm does better than the plain net is not accuracy but
+interpretation: its prediction decomposes into "the prior I was given" plus "a correction
+of magnitude X". At `ε = 0.5` the correction it emits carries 46% of the energy the
+correction actually needs (`residual_fraction` in the run file) and it improves on the
+prior in the right direction on 10 of 12 systems. It is an honest residual model that has
+learned less than half the physics — a more useful failure than a black box that is 340×
+better and says nothing about why.
+
+That is a negative result for the "residual-on-analytic-prior" design as a route to
+unmodelled physics, and it closes limitation 1 with a measurement rather than a caveat:
+the architecture meant to capture REBOUNDx and GR corrections is, on this evidence, the
+thing preventing the model from capturing them.
+
+### Caveats
+
+- Two softening values, one seed, one distribution. The trend (more misspecification →
+  less recovery) is consistent across the two arms but two points do not make a curve,
+  and the crossover between "the prior still helps" and "the prior hurts" is not located.
+- The residual arm was not tuned differently from the control: `residual_scale = 1.0`,
+  the same 60 epochs and the same learning rate that worked for the plain arm. A model
+  forced to start from a wrong prior plausibly needs a different schedule; nothing here
+  rules out that a tuned residual backbone recovers more than 46%.
+- Rollout error uses the same integrator and horizon as Phase 17, so the prior's numbers
+  are internally comparable; they are *not* comparable to Phase 17's `1.71e-03`, which
+  was measured on Newtonian truth.
+- The perturbed law is analytic and smooth. REBOUNDx and GR corrections are not the same
+  test, and a law that changes character across the system may behave unlike this one.

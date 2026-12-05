@@ -155,6 +155,10 @@ results/*
 !results/phase17/
 !results/phase17/*.json
 
+# Phase 18: residual learning when the analytic prior is the wrong law.
+!results/phase18/
+!results/phase18/*.json
+
 # Temporary experiment files
 tmp/
 temp/
