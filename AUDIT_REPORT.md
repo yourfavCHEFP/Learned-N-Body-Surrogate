@@ -59,9 +59,10 @@
 >    separate measurement and this phase adds a held-out-system measurement beside them
 >    rather than replacing them.
 >
-> Of the §4 open questions, **Q2, Q5, Q6 and Q7 are closed** by the remediation above.
-> **Q1, Q3, Q4 and Q8 remain open** — each concerns the provenance of an earlier run
-> rather than anything in the current tree, so they cannot be settled by reading code.
+> **All eight §4 questions are now closed.** Q2, Q5, Q6 and Q7 by the remediation above;
+> Q1, Q3, Q4 and Q8 by measurement rather than by reading code — each is answered, with
+> its command and its output, in [docs/PROVENANCE.md](docs/PROVENANCE.md). Their
+> resolutions are restated inline in §4 so the questions and the answers sit together.
 
 ---
 
@@ -277,14 +278,14 @@ Ordering is deliberate: Phase 0 and 1 are cheap and restore integrity; Phase 1 *
 
 ## 4. Open questions for the author
 
-1. **Where did 17.4% come from?** The committed trajectory drifts 6.98e-11. Was this a histogram bin-edge artefact, an earlier run against a wrong `G`, or the hardcoded string that `evaluate_energy_conservation.py:6-11` says it replaced? This determines whether it is a bug or a fabrication.
+1. **Where did 17.4% come from?** The committed trajectory drifts 6.98e-11. Was this a histogram bin-edge artefact, an earlier run against a wrong `G`, or the hardcoded string that `evaluate_energy_conservation.py:6-11` says it replaced? This determines whether it is a bug or a fabrication. *Closed — see [docs/PROVENANCE.md](docs/PROVENANCE.md) §Q1: `git log -S` traces the figure to a table that attributed it to REBOUND, the ground-truth integrator, and then used it to soften the GNN's own 193% by comparison. It was a mis-computed metric of the wrong-`G` class, then misattributed; the correct value is 6.98e-11 and no published claim depends on it.*
 2. **Which of your two "37%" numbers is authoritative?** README gives 4.45e-6 vs 7.07e-6 (37%). Measurement gives 22.6% with honest baselines and ~46,000× with the committed ones. Was any of these produced after the Sept-28 GNN retrain?
 3. **Do the Phase 8–12 checkpoints predate or postdate the normalisation fix?** All four are dated Sep 23; the GNN is Sep 28; the baseline is Sep 20. If the advanced-phase models were trained pre-fix, their reported drift numbers (48.2%, 22.7%, <10%, 1.90e-7) are all in a different space than the current evaluation code assumes. *Investigated — see [docs/PROVENANCE.md](docs/PROVENANCE.md): none of the September checkpoints carries a provenance sidecar, so their normaliser cannot be verified at all, and the baseline sidecar describes a different file.*
 4. **Was the residual model's near-zero correction observed, or inferred?** [residual_model.py:20-31](src/nbody_surrogate/residual_model.py:20) predicts `GNN ≈ 0`; did you measure the learned correction magnitude? If so, that is a genuinely interesting negative result and should be reported as such. *Investigated and answered — see [docs/PROVENANCE.md](docs/PROVENANCE.md): measured, the correction is not near zero, and it makes the prediction worse than the prior alone.*
 5. **Is "28× better energy conservation" a transcription error?** It is not a small numerical drift — the ordering is reversed. Worth checking whether GNN and MLP columns were transposed in whichever run produced [README.md:29-33](README.md:29).
 6. **What is the intended contribution of `src/nbody_surrogate/{train,rollout,stability,viz}.py`?** They are empty. Were they planned interfaces, or did content get lost in the `dd8b00c`/`413b1e4` history rewrites?
 7. **Was the CML workflow ever intended to run the real model?** If it was a placeholder for a demo, that is recoverable by labelling it; as-is it publishes fabricated metrics under your name.
-8. **Is Phase 11 meant to be complete?** `scripts/setup_real_systems.py` and `validate_real_systems.py` exist, but no real-system trajectory is committed and `data/simulated/` holds only the milestone file. Did the TRAPPIST-1 / Kepler-11 validation actually run?
+8. **Is Phase 11 meant to be complete?** `scripts/setup_real_systems.py` and `validate_real_systems.py` exist, but no real-system trajectory is committed and `data/simulated/` holds only the milestone file. Did the TRAPPIST-1 / Kepler-11 validation actually run? *Closed — see [docs/PROVENANCE.md](docs/PROVENANCE.md) §Q8: it ran, but through a pipeline that could not fail (no stored `G`, a hardcoded constant, an unconditional "ready for GNN training!" line, unseeded phases, one system under two spellings). Regenerated with a fixed seed and a recorded `G`, TRAPPIST-1 passes at 0.0935% drift over 2,000 steps and Kepler-11 at 0.0032%, against a threshold that can fail. The three trajectories still lacking `G` are reported `UNVERIFIED` rather than assumed. Phase 11 remains an integration check, not a result: no trained model is evaluated on them.*
 
 ---
 
