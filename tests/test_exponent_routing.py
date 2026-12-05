@@ -107,7 +107,13 @@ def test_head_alone_can_fit_a_state_varying_exponent(drifting_states):
     that test proved the kernel could apply a per-body law; this one proves the
     head can emit a per-state one. It is a representability check, not a
     convergence claim -- the fit runs on twelve prepared states with no rollout.
+
+    Seeded: the fit is a 400-step Adam run from a random init, and an unseeded
+    init occasionally lands in a basin that is still ~10x above the tolerance at
+    step 400 (measured at roughly 1 in 25 runs before this seed was pinned). The
+    seed makes the run reproducible; it does not weaken the assertion.
     """
+    torch.manual_seed(0)
     graphs, normalizer = drifting_states
     model = PowerLawSurrogate(
         normalizer,

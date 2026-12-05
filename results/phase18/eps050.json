@@ -1,0 +1,48 @@
+{
+  "systems": 50,
+  "steps": 600,
+  "stride": 2,
+  "epochs": 60,
+  "horizon": 60,
+  "epsilon": 0.5,
+  "lam": null,
+  "residual_scale": 1.0,
+  "seed": 18,
+  "prior_misspecification": 0.2298446047248272,
+  "split": {
+    "train": 30,
+    "val": 8,
+    "test": 12
+  },
+  "results": {
+    "prior": {
+      "one_step_mse": 0.11626502570675054,
+      "one_step_ratio_to_prior": 1.0,
+      "rollout_mean": 0.15691832610901496,
+      "beaten_in": 0,
+      "n_systems": 12
+    },
+    "residual": {
+      "one_step_mse": 0.05936892462662538,
+      "one_step_ratio_to_prior": 0.5106344256644182,
+      "rollout_mean": 0.11022569926046404,
+      "beaten_in": 10,
+      "train_seconds": 141.6,
+      "residual_energy": 0.054245117020899444,
+      "correction_energy": 0.11878974586135882,
+      "residual_fraction": 0.45664814439631585,
+      "n_systems": 12
+    },
+    "plain": {
+      "one_step_mse": 0.00033630451187087197,
+      "one_step_ratio_to_prior": 0.0028925681633539223,
+      "rollout_mean": 0.007247484005478312,
+      "beaten_in": 10,
+      "train_seconds": 142.6,
+      "residual_energy": 0.11775374880405252,
+      "correction_energy": 0.11878974586135882,
+      "residual_fraction": 0.9912787332795928,
+      "n_systems": 12
+    }
+  }
+}
