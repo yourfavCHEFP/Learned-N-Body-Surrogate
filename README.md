@@ -377,9 +377,17 @@ planned (AUDIT_REPORT F15).
 
 ## Known limitations
 
-1. **The analytic prior equals the target on this dataset.** `a_prior` matches the
-   differenced label to 0.07%, so a residual model has nothing to learn. Supplying a
-   target the analytic prior cannot express (REBOUNDx, a GR correction) is still open.
+1. **A residual backbone hurts when the prior is the wrong law.** On this dataset
+   `a_prior` matches the differenced label to 0.07%, so the residual model has nothing to
+   learn — that is intrinsic to a Newtonian truth. `scripts/misspecified_prior.py` supplies
+   a truth the prior cannot express: a soft-Yukawa law integrated over the same 50 systems,
+   with 23% and 63% prior misspecification. The residual GNN then beats the prior on 10 of
+   12 held-out systems but recovers only 46% of the available correction at 23%
+   misspecification and 4% at 63%, while an equally-trained GNN *with no prior at all*
+   scores two orders of magnitude better. A near-miss prior is worse than none here; the
+   architecture meant to capture REBOUNDx and GR corrections is what prevents it. See
+   `docs/BENCHMARK.md` Phase 18. Untested: a *tuned* residual backbone on a wrong prior,
+   and a law that varies across the system rather than one global softening.
 2. **One system, one seed.** One 3-body trajectory and seed 0. No held-out system in the
    training pipeline and no error bars; a multi-seed and multi-system sweep is the
    cheapest next improvement.
