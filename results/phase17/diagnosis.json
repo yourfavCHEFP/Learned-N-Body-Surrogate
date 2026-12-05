@@ -1,0 +1,16 @@
+{
+  "note": "Diagnosis of the GNN/MLP gap in generalisation.json. Same 50 systems, seed 17, by-system split; only model and optimiser settings vary. One seed -- not a tuning protocol.",
+  "gnn": {
+    "train_one_step_40ep_lr1e-3": 0.001069,
+    "heldout_one_step_40ep_lr1e-3": 0.017268,
+    "heldout_one_step_150ep_lr1e-3": 0.02438,
+    "heldout_one_step_150ep_lr5e-4": 0.008821,
+    "heldout_one_step_150ep_lr2e-3": 0.004131,
+    "heldout_rollout_150ep_lr2e-3": 0.1005,
+    "heldout_one_step_150ep_lr4e-3": 0.3845,
+    "heldout_one_step_40ep_h16_l1_lr3e-4": 0.04011,
+    "heldout_one_step_40ep_h16_l1_lr1e-3": 0.0202
+  },
+  "mlp_best_heldout_one_step": 0.005655,
+  "prior_heldout_rollout": 0.001711
+}
