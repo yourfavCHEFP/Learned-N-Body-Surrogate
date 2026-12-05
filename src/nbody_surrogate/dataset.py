@@ -452,6 +452,14 @@ def trajectory_to_graphs(
             f"got {accelerations.shape}"
         )
 
+    # The analytical prior is computed from the states, never copied from the
+    # labels. On a Newtonian dataset the two coincide, which is why the old
+    # `a_prior=targets` shortcut looked harmless -- but on a dataset whose truth
+    # contains something the formula cannot express it would hand the residual
+    # model a prior identical to its target, and the residual would be trivially
+    # zero by construction rather than by learning.
+    priors = compute_gravitational_accelerations(positions, masses, G=G)
+
     edge_index = _complete_graph_edges(positions.shape[1])
     source = edge_index[0].numpy()
     target = edge_index[1].numpy()
@@ -464,10 +472,12 @@ def trajectory_to_graphs(
         vel_t = velocities[index]
         targets = accelerations[index]
 
+        prior = priors[index]
         if normalizer is not None:
             pos_feat = normalizer.normalize_pos(pos_t)
             vel_feat = normalizer.normalize_vel(vel_t)
             targets = normalizer.normalize_acc(targets)
+            prior = normalizer.normalize_acc(prior)
         else:
             pos_feat = pos_t
             vel_feat = vel_t
@@ -490,15 +500,11 @@ def trajectory_to_graphs(
                 y=torch.from_numpy(targets).float(),
                 # a_prior: the analytical Newtonian acceleration, used by
                 # ResidualGNNSurrogate as `a_pred = a_prior + scale*GNN(state)`.
-                # NOTE: for this dataset a_prior == y exactly, because REBOUND's
-                # ground truth here IS pure point-mass Newtonian gravity with
-                # no un-modeled physics -- so a correctly-trained residual
-                # model should learn scale*GNN(state) ~= 0. That's expected,
-                # not a bug: the architecture becomes non-trivial the moment
-                # the ground truth includes something this analytical formula
-                # doesn't capture (e.g. a REBOUNDx force, GR corrections, or
-                # real ephemeris data with real observational structure).
-                a_prior=torch.from_numpy(targets).float(),
+                # Computed from the state, not copied from the label, so that a
+                # trajectory whose truth is not Newtonian (the Phase 18
+                # misspecified-prior study, `scripts/misspecified_prior.py`)
+                # gives the residual model a genuinely wrong prior to correct.
+                a_prior=torch.from_numpy(prior).float(),
                 edge_index=edge_index,
                 edge_attr=torch.from_numpy(edge_features_array).float(),
                 time=torch.tensor(times[index], dtype=torch.float32),
