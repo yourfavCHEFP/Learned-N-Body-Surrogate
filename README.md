@@ -381,12 +381,14 @@ planned (AUDIT_REPORT F15).
    `a_prior` matches the differenced label to 0.07%, so the residual model has nothing to
    learn — that is intrinsic to a Newtonian truth. `scripts/misspecified_prior.py` supplies
    a truth the prior cannot express: a soft-Yukawa law integrated over the same 50 systems,
-   with 23% and 63% prior misspecification. The residual GNN then beats the prior on 10 of
-   12 held-out systems but recovers only 46% of the available correction at 23%
-   misspecification and 4% at 63%, while an equally-trained GNN *with no prior at all*
-   scores two orders of magnitude better. A near-miss prior is worse than none here; the
-   architecture meant to capture REBOUNDx and GR corrections is what prevents it. See
-   `docs/BENCHMARK.md` Phase 18. Untested: a *tuned* residual backbone on a wrong prior,
+   with 23% and 63% prior misspecification, plus a sweep over learning rate and residual
+   scale (`scripts/sweep_misspecified_prior.py`). The best residual configuration found
+   beats the prior on 10 of 12 held-out systems but is still 37× behind an equally-trained
+   GNN *with no prior at all*. A near-miss prior is worse than none here; the architecture
+   meant to capture REBOUNDx and GR corrections is what prevents it. See
+   `docs/BENCHMARK.md` Phase 18 — and note the run-to-run variance found there: a rerun of
+   the identical command moved the residual arm's error by 5.4×, so every residual figure
+   in that section is one draw, not a protocol result. Untested: multi-seed error bars,
    and a law that varies across the system rather than one global softening.
 2. **One system, one seed.** One 3-body trajectory and seed 0. No held-out system in the
    training pipeline and no error bars; a multi-seed and multi-system sweep is the

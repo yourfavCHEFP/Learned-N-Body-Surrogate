@@ -668,6 +668,75 @@ unmodelled physics, and it closes limitation 1 with a measurement rather than a 
 the architecture meant to capture REBOUNDx and GR corrections is, on this evidence, the
 thing preventing the model from capturing them.
 
+### Is the residual arm badly tuned, or just wrong? A sweep
+
+The number above — 46% of the correction, two orders of magnitude behind the plain arm —
+was measured at `residual_scale = 1.0` and `lr = 1e-3`, i.e. the configuration that
+suited the *plain* model. A residual net forced to start from a wrong prior plausibly
+needs a different schedule, and one cell cannot tell "wrong design" from "wrong knob".
+`scripts/sweep_misspecified_prior.py` sweeps the residual arm over
+`lr ∈ {1e-3, 2e-3, 5e-3}` × `residual_scale ∈ {1, 0.1, 0.01}` at `ε = 0.5`, and trains
+plain arms at the same three learning rates for comparison. Same systems, same split,
+same seed, same 60 epochs.
+
+| `lr` | `scale` | Arm | One-step MSE | Rollout @ 60 steps | Systems beaten | Correction recovered |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| — | — | prior | `1.16e-01` | `1.57e-01` | — | — |
+| 1e-3 | 1.0 | residual | **`1.10e-02`** | **`3.27e-02`** | 10 / 12 | 113% |
+| 1e-3 | 0.1 | residual | `6.06e-02` | `1.31e-01` | 6 / 12 | 72% |
+| 1e-3 | 0.01 | residual | `6.04e-02` | `2.41e-01` | 8 / 12 | 62% |
+| 2e-3 | 1.0 | residual | `8.93e-02` | `1.33e-01` | 8 / 12 | 10% |
+| 2e-3 | 0.1 | residual | `9.31e-02` | `1.47e-01` | 8 / 12 | 84% |
+| 2e-3 | 0.01 | residual | `9.95e-02` | `1.34e-01` | 7 / 12 | 9% |
+| 5e-3 | any | residual | `≥1.11e-01` | `≥1.47e-01` | ≤6 / 12 | ≤3% |
+| 1e-3 | — | plain | `2.94e-04` | `7.19e-03` | 11 / 12 | — |
+| 2e-3 | — | plain | `7.36e-04` | `8.64e-03` | 11 / 12 | — |
+| 5e-3 | — | plain | `4.19e-03` | `2.48e-02` | 9 / 12 | — |
+
+Run: `results/phase18/sweep-eps050.json`.
+
+**The sweep found a configuration 5.4× better than the one this phase shipped.** At
+`lr = 1e-3, scale = 1.0` the residual arm reaches `1.10e-02` one-step and `3.27e-02`
+rollout — not `5.94e-02` / `1.10e-01` as in the table above, on the same data, split and
+seed. The two configurations differ in nothing visible: both are `residual_scale = 1.0`
+and both have `lr` at its default. The difference is the *seed passed to `train_gnn`*,
+which this script re-applies before each `fit` and the main script applies once for both
+arms. That is a reproducibility bug worth its own paragraph below, and it means the
+published Phase 18 residual numbers are one unseeded draw rather than a protocol result.
+
+**Even corrected, the ordering is the same and the margin is large.** The tuned residual
+arm still recovers ~100% of the correction energy and still loses to the plain GNN by
+37× one-step and 4.5× rollout. Tuning closes the *interpretability* gap (the residual
+model now genuinely learns the perturbed law, rather than leaking prior into its output)
+and leaves the *accuracy* ranking untouched.
+
+**The sweep also shows the residual arm is fragile in a way the plain arm is not.** It
+has a sharp optimum at `lr = 1e-3`, `scale = 1.0`: every other cell is 5–10× worse, and
+`lr = 5e-3` collapses to the prior (0.3–3% correction recovered). The plain arm degrades
+smoothly across a 5× learning-rate range (`2.9e-04` → `4.2e-03`) and beats the prior in
+every cell. A backbone that must be tuned to a narrow optimum is a worse default than one
+that does not, and only one seed per cell was run — the "optimum" may itself be a lucky
+draw.
+
+### The unseeded-comparison bug this sweep found
+
+`scripts/misspecified_prior.py` calls `set_seed(args.seed)` once before building both
+models, then trains the residual arm and the plain arm in sequence. `train_gnn` reseeds
+internally at its own start, so the two arms do get the same initialisation and shuffling,
+and the comparison within one run is fair in that sense. But the *script* is not
+reproducible at the level of its own reported numbers: re-running the identical command
+with an identical seed produced the two different residual results above, because the
+model constructor runs before `train_gnn`'s reseed and the weights in between depend on
+how much RNG the previous arm consumed. The plain arm is stable across the two runs
+(`3.36e-04` vs `2.94e-04`), which is consistent with a converging model being insensitive
+to initialisation; the residual arm is not.
+
+The honest reading is that a single run of either script has an unreported run-to-run
+variance of at least 5× on the residual arm. Every residual figure in this section must be
+read as "one draw", and the cross-cell comparison in the sweep (which does reseed per cell)
+is better evidence than any single published number. A proper multi-seed protocol is not
+run here and should be before these numbers are quoted elsewhere.
+
 ### Caveats
 
 - Two softening values, one seed, one distribution. The trend (more misspecification →
