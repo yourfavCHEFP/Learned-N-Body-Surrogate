@@ -11,6 +11,33 @@ published measurements mean, not a change in an API contract.
 
 ### Added
 
+- Phase 18 — residual learning against a prior that is the wrong law. A soft-Yukawa pair
+  law (`src/nbody_surrogate/perturbed_law.py`, Newtonian as `ε → 0`) is integrated over
+  the same 50-system distribution as Phase 17, and
+  `scripts/misspecified_prior.py` scores the Newtonian prior, a `ResidualGNNSurrogate` and
+  an equally-trained plain GNN at 23% (`ε = 0.5`) and 63% (`ε = 1.0`) prior
+  misspecification.
+
+  Result: the residual model beats the prior on 10 of 12 held-out systems, but the plain
+  GNN reaches `3.36e-04` one-step error against the residual arm's `5.94e-02` — a
+  near-miss prior is worse than no prior. A follow-up sweep
+  (`scripts/sweep_misspecified_prior.py`, `results/phase18/sweep-eps050.json`) over
+  `lr` × `residual_scale` finds a residual configuration 5.4× better than the one first
+  reported (`1.10e-02`), still 37× behind the plain arm. The same sweep exposed a
+  reproducibility gap: re-running the identical command with the identical seed moved the
+  residual arm's error by 5.4× and its recovered correction from 46% to 113%, so every
+  residual figure here is a single draw. The ordering survives that; the magnitudes do not. This closes audit
+  limitation 1 with a measured negative: the residual-on-analytic-prior design is, on this
+  evidence, the obstacle to capturing unmodelled physics rather than the route to it.
+  The `ε = 0` control confirms the harness: the prior is exact to `9e-17` there, the
+  residual arm preserves it to `6e-12`, and no model beats it on any system.
+  Numbers and caveats in `docs/BENCHMARK.md` Phase 18.
+
+- `trajectory_to_graphs` now recomputes `a_prior` from the states instead of copying the
+  target. The old behaviour was harmless on Newtonian labels and degenerate on any other
+  truth (a residual model cannot correct a prior that already equals the answer); it is
+  pinned by `tests/test_perturbed_law.py`.
+
 - Phase 17 — a 50-system generated distribution and the first held-out-*system*
   generalisation measurement on the Phase 1 protocol. `scripts/generalisation_systems.py`
   draws 2–4 planet systems (masses log-uniform in `1e-6`–`1e-3` Msun, axes 0.4–5.5 AU,

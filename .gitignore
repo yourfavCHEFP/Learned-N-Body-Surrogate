@@ -130,7 +130,11 @@ results/
 # is tracked even though the rest of results/ is not.
 !results/
 results/*
-!results/*.json
+# ...but `make reproduce` writes `results/run_a.json`, `run_b.json` and their logs on
+# every invocation; those are transient, not evidence, so only the Phase 1 metrics
+# record is re-included. A blanket `!results/*.json` here left scratch runs showing up
+# as untracked noise in every working tree.
+!results/phase1_metrics.json
 !results/*.md
 # Phase 12's sweep JSONs are the record of that measurement, one file per
 # (delta, edge layout) pair, so they stay traceable from a clean clone.
@@ -154,6 +158,10 @@ results/*
 # Phase 17: generalisation over a 50-system generated distribution.
 !results/phase17/
 !results/phase17/*.json
+
+# Phase 18: residual learning when the analytic prior is the wrong law.
+!results/phase18/
+!results/phase18/*.json
 
 # Temporary experiment files
 tmp/
