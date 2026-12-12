@@ -21,7 +21,7 @@ from .dataset import (
 from .power_law import fit_power_law_exponent, power_law_accelerations
 from .sim import milestone_system, run_simulation
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 # Re-exported names. Listing them explicitly keeps the eager imports above
 # from reading as dead code to linters; PEP 562's module `__getattr__` below
